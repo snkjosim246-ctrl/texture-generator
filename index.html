@@ -530,7 +530,9 @@ function paintWood(ctx, w, h, P, rng){
   for(i=0;i<lines;i++){
     var gy = i*spacing + rng()*spacing*0.6;
     var dark = rng()<0.72;
-    ctx.strokeStyle = rgbStr(dark?P.c2:tint(P.c1,0.3), 0.10+rng()*0.28*(0.4+P.intensity));
+    var gAlpha = 0.10+rng()*0.28*(0.4+P.intensity);
+    if (P.features && P.features.grain === false) gAlpha *= 0.12;
+    ctx.strokeStyle = rgbStr(dark?P.c2:tint(P.c1,0.3), gAlpha);
     ctx.lineWidth = Math.max(0.7, (0.6+rng()*1.6)*(h/800));
     var amp = (1+rng()*3.2)*P.scale, per = 140+rng()*320, ph = rng()*6.2832;
     ctx.beginPath();
@@ -540,8 +542,8 @@ function paintWood(ctx, w, h, P, rng){
     }
     ctx.stroke();
   }
-  // knots
-  var knots = 2+Math.floor(rng()*3+P.intensity*2);
+  // knots (skipped when the prompt said "no knots")
+  var knots = (P.features && P.features.knots === false) ? 0 : 2+Math.floor(rng()*3+P.intensity*2);
   for(i=0;i<knots;i++){
     var kx=rng()*w, ky=rng()*h, kr=(0.02+rng()*0.035)*w*P.scale;
     for(var ring=6;ring>0;ring--){
@@ -553,6 +555,20 @@ function paintWood(ctx, w, h, P, rng){
     }
     ctx.fillStyle = rgbStr(shade(P.c2,0.25), 0.75);
     ctx.beginPath(); ctx.ellipse(kx,ky,kr*0.22,kr*0.15,0,0,6.2832); ctx.fill();
+  }
+  // cracks — only when the prompt explicitly asked for them
+  if (P.features && P.features.cracks === true){
+    ctx.lineCap="round";
+    var crk = 3+Math.floor(rng()*3);
+    for(i=0;i<crk;i++){
+      var sx=rng()*w, sy=rng()*h, ang=(rng()-0.5)*0.6, seg=8+Math.floor(rng()*8);
+      var step=(0.012+rng()*0.02)*w;
+      ctx.strokeStyle = rgbStr(shade(P.c2,0.35), 0.5+rng()*0.3);
+      ctx.lineWidth = Math.max(0.8, w*0.0016);
+      ctx.beginPath(); ctx.moveTo(sx,sy);
+      for(var sg=0;sg<seg;sg++){ ang+=(rng()-0.5)*0.7; sx+=Math.cos(ang)*step; sy+=Math.sin(ang)*step*0.4; ctx.lineTo(sx,sy); }
+      ctx.stroke();
+    }
   }
 }
 
@@ -567,8 +583,8 @@ function paintMarble(ctx, w, h, P, rng){
     g.addColorStop(0, rgbStr(c, 0.10+rng()*0.10)); g.addColorStop(1, rgbStr(c,0));
     ctx.fillStyle=g; ctx.fillRect(x-r,y-r,r*2,r*2);
   }
-  // veins — random walks
-  var veins = Math.round(9 + P.intensity*17);
+  // veins — random walks (skipped entirely when the prompt said "no veins")
+  var veins = (P.features && P.features.veins === false) ? 0 : Math.round(9 + P.intensity*17);
   ctx.lineCap="round"; ctx.lineJoin="round";
   for(i=0;i<veins;i++){
     var main = i < veins*0.45;
@@ -595,7 +611,7 @@ function paintMarble(ctx, w, h, P, rng){
     ctx.stroke();
   }
   // faint gold-fleck veins occasionally in secondary colour lightened
-  for(i=0;i<Math.round(P.intensity*5);i++){
+  for(i=0;i<((P.features && P.features.veins === false) ? 0 : Math.round(P.intensity*5));i++){
     x=rng()*w; y=rng()*h;
     ctx.strokeStyle = rgbStr(tint(P.c2,0.45), 0.18);
     ctx.lineWidth = Math.max(0.7, w*0.001);
@@ -762,6 +778,224 @@ function paintCraftPaper(ctx, w, h, P, rng){
   ctx.fillStyle=vg; ctx.fillRect(0,0,w,h);
 }
 
+function paintConcrete(ctx, w, h, P, rng){
+  var F = P.features || {};
+  ctx.fillStyle = rgbStr(P.c1); ctx.fillRect(0,0,w,h);
+  var i, x, y, r;
+  // large mottled tonal patches
+  for(i=0;i<30;i++){
+    x=rng()*w; y=rng()*h; r=(0.12+rng()*0.34)*w*P.scale;
+    var c = rng()<0.5 ? tint(P.c1, 0.10+rng()*0.10) : shade(P.c1, 0.10+rng()*0.14);
+    var g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0, rgbStr(c, 0.16+rng()*0.16)); g.addColorStop(1, rgbStr(c,0));
+    ctx.fillStyle=g; ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  // exposed aggregate speckle
+  var agg = Math.round(500 + P.intensity*2200);
+  for(i=0;i<agg;i++){
+    x=rng()*w; y=rng()*h; r=Math.max(0.6, rng()*w*0.0035*P.scale);
+    var ac = rng()<0.45 ? tint(P.c1,0.25+rng()*0.3) : rng()<0.7 ? shade(P.c1,0.25+rng()*0.3) : mix(P.c2, P.c1, rng()*0.5);
+    ctx.fillStyle = rgbStr(ac, 0.25+rng()*0.45);
+    ctx.beginPath(); ctx.arc(x,y,r,0,6.2832); ctx.fill();
+  }
+  // pitting — small air holes
+  var pits = Math.round(60 + P.intensity*260);
+  for(i=0;i<pits;i++){
+    x=rng()*w; y=rng()*h; r=Math.max(0.8, (0.0015+rng()*0.004)*w*P.scale);
+    ctx.fillStyle = rgbStr(shade(P.c1,0.45), 0.30+rng()*0.4);
+    ctx.beginPath(); ctx.ellipse(x,y,r,r*0.75,rng()*3,0,6.2832); ctx.fill();
+    ctx.fillStyle = rgbStr(tint(P.c1,0.3), 0.18);
+    ctx.fillRect(x-r, y+r*0.7, r*1.6, Math.max(0.6, r*0.3));
+  }
+  // stains — dark blotches and drip streaks (explicit, aged, or heavy texture)
+  if (F.stains === true || (F.stains !== false && P.intensity > 0.55)){
+    var stBase = shade(P.c2, F.stainDark ? 0.45 : 0.2);
+    var blotches = Math.round(4 + P.intensity*9);
+    for(i=0;i<blotches;i++){
+      x=rng()*w; y=rng()*h; r=(0.05+rng()*0.16)*w*P.scale;
+      var sg=ctx.createRadialGradient(x,y,0,x,y,r);
+      sg.addColorStop(0, rgbStr(stBase, (F.stainDark?0.34:0.22)+rng()*0.18));
+      sg.addColorStop(1, rgbStr(stBase,0));
+      ctx.fillStyle=sg; ctx.fillRect(x-r,y-r,r*2,r*2);
+      // drip streak running down from some blotches
+      if (rng()<0.55){
+        var dw=Math.max(1.5, r*0.05), dl=r*(0.8+rng()*1.6);
+        var dg=ctx.createLinearGradient(0,y,0,y+dl);
+        dg.addColorStop(0, rgbStr(stBase, 0.26)); dg.addColorStop(1, rgbStr(stBase,0));
+        ctx.fillStyle=dg; ctx.fillRect(x-dw/2, y, dw, dl);
+      }
+    }
+  }
+  // hairline cracks — explicit request, or very heavy texture unless negated
+  if (F.cracks === true || (F.cracks !== false && P.intensity > 0.8)){
+    ctx.lineCap="round";
+    var crk = 3+Math.floor(rng()*4);
+    for(i=0;i<crk;i++){
+      var sx=rng()*w, sy=rng()*h, ang=rng()*6.2832, seg=10+Math.floor(rng()*10);
+      var step=(0.008+rng()*0.016)*w;
+      ctx.strokeStyle = rgbStr(shade(P.c1,0.55), 0.4+rng()*0.3);
+      ctx.lineWidth = Math.max(0.7, w*0.0013);
+      ctx.beginPath(); ctx.moveTo(sx,sy);
+      for(var sg2=0;sg2<seg;sg2++){ ang+=(rng()-0.5)*0.8; sx+=Math.cos(ang)*step; sy+=Math.sin(ang)*step; ctx.lineTo(sx,sy); }
+      ctx.stroke();
+    }
+  }
+  // faint formwork seams
+  ctx.fillStyle = rgbStr(shade(P.c1,0.3), 0.10);
+  for(i=1;i<4;i++){ ctx.fillRect(0, (h/4)*i, w, Math.max(1, h*0.0016)); }
+  // rough grain noise
+  var noise = Math.round(700 + P.intensity*1600);
+  for(i=0;i<noise;i++){
+    ctx.fillStyle = rgbStr(rng()<0.5?WHITE:BLACK, 0.03+rng()*0.05);
+    ctx.fillRect(rng()*w, rng()*h, Math.max(1,w*0.0016), Math.max(1,w*0.0016));
+  }
+}
+
+function paintMetal(ctx, w, h, P, rng){
+  var F = P.features || {};
+  var horiz = F.horizontal !== false;
+  // base sheen gradient across the brushing direction
+  var bg = horiz ? ctx.createLinearGradient(0,0,0,h) : ctx.createLinearGradient(0,0,w,0);
+  bg.addColorStop(0, rgbStr(tint(P.c1,0.16)));
+  bg.addColorStop(0.5, rgbStr(P.c1));
+  bg.addColorStop(1, rgbStr(shade(P.c1,0.16)));
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  var i;
+  // brushed lines
+  var span = horiz ? h : w;
+  var step = Math.max(1.2, 2.6*P.scale*(span/800));
+  ctx.lineCap="round";
+  for(var p=0; p<span; p+=step){
+    var lite = rng()<0.5;
+    ctx.strokeStyle = rgbStr(lite?WHITE:BLACK, 0.03+rng()*0.075*(0.4+P.intensity));
+    ctx.lineWidth = Math.max(0.6, step*0.45);
+    ctx.beginPath();
+    if (horiz){ ctx.moveTo(0,p); ctx.lineTo(w,p+(rng()-0.5)*2); } else { ctx.moveTo(p,0); ctx.lineTo(p+(rng()-0.5)*2,h); }
+    ctx.stroke();
+  }
+  // scratches — brighter short strokes along the brushing direction
+  if (F.scratches !== false){
+    var scr = Math.round(24 + P.intensity*110);
+    for(i=0;i<scr;i++){
+      var sx=rng()*w, sy=rng()*h, len=(0.03+rng()*0.20)*w;
+      ctx.strokeStyle = rgbStr(rng()<0.6?tint(P.c2,0.5):shade(P.c2,0.2), 0.14+rng()*0.3);
+      ctx.lineWidth = Math.max(0.6, w*0.0011);
+      ctx.beginPath(); ctx.moveTo(sx,sy);
+      if (horiz) ctx.lineTo(sx+len, sy+(rng()-0.5)*3); else ctx.lineTo(sx+(rng()-0.5)*3, sy+len);
+      ctx.stroke();
+    }
+  }
+  // broad soft sheen band
+  var sh = ctx.createLinearGradient(0,0,w,h);
+  sh.addColorStop(0,"rgba(255,255,255,0)"); sh.addColorStop(0.42,"rgba(255,255,255,"+(0.05+P.intensity*0.06)+")");
+  sh.addColorStop(0.58,"rgba(255,255,255,0)"); sh.addColorStop(1,"rgba(0,0,0,0.08)");
+  ctx.fillStyle=sh; ctx.fillRect(0,0,w,h);
+  // rust — only when explicitly requested
+  if (F.rust === true){
+    var rust = {r:158,g:82,b:34};
+    for(i=0;i<16;i++){
+      var rx=rng()*w, ry=rng()<0.5? rng()*h*0.2 : h-rng()*h*0.2, rr=(0.03+rng()*0.1)*w;
+      var rg=ctx.createRadialGradient(rx,ry,0,rx,ry,rr);
+      rg.addColorStop(0, rgbStr(mix(rust, BLACK, rng()*0.3), 0.35+rng()*0.3));
+      rg.addColorStop(1, rgbStr(rust,0));
+      ctx.fillStyle=rg; ctx.fillRect(rx-rr,ry-rr,rr*2,rr*2);
+    }
+  }
+  // vignette
+  var vg=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.4,w/2,h/2,Math.max(w,h)*0.78);
+  vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(0,0,0,0.13)");
+  ctx.fillStyle=vg; ctx.fillRect(0,0,w,h);
+}
+
+function paintLeather(ctx, w, h, P, rng){
+  var F = P.features || {};
+  ctx.fillStyle = rgbStr(P.c1); ctx.fillRect(0,0,w,h);
+  var i, x, y, r;
+  // pebbled grain cells
+  var cell = Math.max(6, 15*P.scale*(w/800));
+  var cells = Math.round((w*h)/(cell*cell)*0.9);
+  for(i=0;i<cells;i++){
+    x=rng()*w; y=rng()*h; r=cell*(0.5+rng()*0.75);
+    var c = rng()<0.5 ? tint(P.c1, rng()*0.13) : shade(P.c1, rng()*0.13);
+    ctx.fillStyle = rgbStr(c, 0.5);
+    ctx.beginPath(); ctx.ellipse(x,y,r,r*0.8,rng()*3,0,6.2832); ctx.fill();
+    ctx.strokeStyle = rgbStr(P.c2, 0.10+rng()*0.14*(0.4+P.intensity));
+    ctx.lineWidth = Math.max(0.6, cell*0.08);
+    ctx.beginPath(); ctx.ellipse(x,y,r,r*0.8,0,0,6.2832); ctx.stroke();
+  }
+  // pores
+  if (F.pores !== false){
+    var pores = Math.round(300 + P.intensity*900);
+    for(i=0;i<pores;i++){
+      ctx.fillStyle = rgbStr(shade(P.c2,0.2), 0.15+rng()*0.25);
+      ctx.beginPath(); ctx.arc(rng()*w, rng()*h, Math.max(0.5, rng()*w*0.0016), 0, 6.2832); ctx.fill();
+    }
+  }
+  // soft creases
+  var creases = Math.round(3 + P.intensity*6);
+  ctx.lineCap="round";
+  for(i=0;i<creases;i++){
+    x=rng()*w; y=rng()*h;
+    var ang=rng()*6.2832, len=(0.2+rng()*0.4)*w;
+    ctx.strokeStyle = rgbStr(P.c2, 0.08+rng()*0.1);
+    ctx.lineWidth = Math.max(1.2, w*0.004);
+    ctx.beginPath(); ctx.moveTo(x,y);
+    ctx.quadraticCurveTo(x+Math.cos(ang)*len*0.5, y+Math.sin(ang)*len*0.5+(rng()-0.5)*20, x+Math.cos(ang)*len, y+Math.sin(ang)*len);
+    ctx.stroke();
+  }
+  // gentle sheen
+  var sh2=ctx.createRadialGradient(w*0.35,h*0.3,0,w*0.35,h*0.3,w*0.7);
+  sh2.addColorStop(0,"rgba(255,255,255,"+(0.05+P.intensity*0.05)+")"); sh2.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=sh2; ctx.fillRect(0,0,w,h);
+}
+
+function paintStone(ctx, w, h, P, rng){
+  var F = P.features || {};
+  ctx.fillStyle = rgbStr(P.c1); ctx.fillRect(0,0,w,h);
+  var i, x, y, r;
+  // broad mineral patches
+  for(i=0;i<20;i++){
+    x=rng()*w; y=rng()*h; r=(0.14+rng()*0.3)*w*P.scale;
+    var c = rng()<0.5 ? tint(P.c1,0.12) : shade(P.c1,0.12);
+    var g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0, rgbStr(c, 0.14+rng()*0.12)); g.addColorStop(1, rgbStr(c,0));
+    ctx.fillStyle=g; ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  // granite crystal speckle — dense mixed-tone grains
+  var grains = Math.round(2600 + P.intensity*5200);
+  for(i=0;i<grains;i++){
+    x=rng()*w; y=rng()*h;
+    var s = Math.max(0.7, (0.6+rng()*2.2)*(w/800)*P.scale);
+    var pickC = rng();
+    var gc = pickC<0.34 ? shade(P.c1,0.3+rng()*0.3) : pickC<0.62 ? tint(P.c1,0.3+rng()*0.35) : pickC<0.85 ? mix(P.c2,P.c1,rng()*0.4) : tint(P.c2,0.3);
+    ctx.fillStyle = rgbStr(gc, 0.35+rng()*0.5);
+    ctx.fillRect(x, y, s, s*(0.6+rng()*0.7));
+  }
+  // larger crystal flecks in the secondary colour
+  var flecks = Math.round(30 + P.intensity*70);
+  for(i=0;i<flecks;i++){
+    x=rng()*w; y=rng()*h; r=(0.004+rng()*0.01)*w*P.scale;
+    ctx.fillStyle = rgbStr(mix(P.c2, WHITE, rng()*0.25), 0.3+rng()*0.4);
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    for(var k=1;k<5;k++){ var aa=k/5*6.2832; ctx.lineTo(x+Math.cos(aa)*r*(0.6+rng()*0.5), y+Math.sin(aa)*r*(0.6+rng()*0.5)); }
+    ctx.closePath(); ctx.fill();
+  }
+  // cracks only on request
+  if (F.cracks === true){
+    ctx.lineCap="round";
+    var crk2 = 2+Math.floor(rng()*3);
+    for(i=0;i<crk2;i++){
+      var sx2=rng()*w, sy2=rng()*h, ang2=rng()*6.2832, seg2=8+Math.floor(rng()*8), step2=(0.01+rng()*0.018)*w;
+      ctx.strokeStyle = rgbStr(shade(P.c1,0.5), 0.4+rng()*0.25);
+      ctx.lineWidth = Math.max(0.7, w*0.0012);
+      ctx.beginPath(); ctx.moveTo(sx2,sy2);
+      for(var q=0;q<seg2;q++){ ang2+=(rng()-0.5)*0.8; sx2+=Math.cos(ang2)*step2; sy2+=Math.sin(ang2)*step2; ctx.lineTo(sx2,sy2); }
+      ctx.stroke();
+    }
+  }
+}
+
 /* ================= Texture registry ================= */
 var TEXTURES = [
   { id:"gold",    name:"Gold Foil",       file:"gold-foil",       labelA:"Base gold",   labelB:"Highlight",  c1:"#b8860b", c2:"#f6d67c", scale:1.0, intensity:65, paint:paintGoldFoil },
@@ -771,14 +1005,18 @@ var TEXTURES = [
   { id:"linen",   name:"Linen Fabric",    file:"linen-fabric",    labelA:"Cloth",       labelB:"Thread shade",c1:"#c9bb9d", c2:"#8f8168", scale:1.0, intensity:55, paint:paintLinen },
   { id:"mesh",    name:"Gradient Mesh",   file:"gradient-mesh",   labelA:"Colour one",  labelB:"Colour two", c1:"#2a7f8f", c2:"#e08a4c", scale:1.0, intensity:60, paint:paintGradientMesh },
   { id:"bokeh",   name:"Bokeh Lights",    file:"bokeh-lights",    labelA:"Light glow",  labelB:"Backdrop",   c1:"#ffd98a", c2:"#3a6ea5", scale:1.0, intensity:65, paint:paintBokeh },
-  { id:"paper",   name:"Craft Paper",     file:"craft-paper",     labelA:"Paper tone",  labelB:"Fleck",      c1:"#c8a97e", c2:"#8a6a42", scale:1.0, intensity:55, paint:paintCraftPaper }
+  { id:"paper",   name:"Craft Paper",     file:"craft-paper",     labelA:"Paper tone",  labelB:"Fleck",      c1:"#c8a97e", c2:"#8a6a42", scale:1.0, intensity:55, paint:paintCraftPaper },
+  { id:"concrete",name:"Concrete",        file:"concrete",        labelA:"Concrete",    labelB:"Stain / aggregate", c1:"#8d8d89", c2:"#55554f", scale:1.0, intensity:60, paint:paintConcrete },
+  { id:"metal",   name:"Brushed Metal",   file:"brushed-metal",   labelA:"Metal",       labelB:"Scratch tone", c1:"#a8adb3", c2:"#6e747b", scale:1.0, intensity:55, paint:paintMetal },
+  { id:"leather", name:"Leather",         file:"leather",         labelA:"Leather",     labelB:"Crease shade", c1:"#7a4a28", c2:"#452a12", scale:1.0, intensity:55, paint:paintLeather },
+  { id:"stone",   name:"Granite Stone",   file:"granite-stone",   labelA:"Stone",       labelB:"Crystal fleck", c1:"#8f8c88", c2:"#3f3d3b", scale:1.0, intensity:55, paint:paintStone }
 ];
 function texById(id){ for(var i=0;i<TEXTURES.length;i++) if(TEXTURES[i].id===id) return TEXTURES[i]; return TEXTURES[0]; }
 
 /* Core render: fresh canvas painting from seed + settings. */
-function renderTexture(canvas, tex, seed, c1hex, c2hex, scale, intensity01){
+function renderTexture(canvas, tex, seed, c1hex, c2hex, scale, intensity01, features){
   var ctx = canvas.getContext("2d");
-  var P = { c1:hexToRgb(c1hex), c2:hexToRgb(c2hex), scale:scale, intensity:intensity01 };
+  var P = { c1:hexToRgb(c1hex), c2:hexToRgb(c2hex), scale:scale, intensity:intensity01, features:features || {} };
   var rng = mulberry32((seed|0) >>> 0);
   ctx.save();
   tex.paint(ctx, canvas.width, canvas.height, P, rng);
@@ -800,7 +1038,7 @@ var state = {
   settings: {} // per-texture {c1,c2,scale,intensity}
 };
 TEXTURES.forEach(function(t){
-  state.settings[t.id] = { c1:t.c1, c2:t.c2, scale:t.scale, intensity:t.intensity };
+  state.settings[t.id] = { c1:t.c1, c2:t.c2, scale:t.scale, intensity:t.intensity, features:{} };
 });
 
 var els = {
@@ -944,7 +1182,7 @@ function renderPreview(){
   var d = previewDims();
   if(els.preview.width !== d.w) els.preview.width = d.w;
   if(els.preview.height !== d.h) els.preview.height = d.h;
-  renderTexture(els.preview, tex, currentSeed(), s.c1, s.c2, s.scale, s.intensity/100);
+  renderTexture(els.preview, tex, currentSeed(), s.c1, s.c2, s.scale, s.intensity/100, s.features);
   var sz = SIZES[state.sizeIdx];
   els.stageName.textContent = tex.name;
   els.stageMeta.textContent = "Seed " + state.seed + " · Export " + sz.w + " × " + sz.h + " px";
@@ -975,7 +1213,7 @@ function exportAs(type){
     try{
       var c = document.createElement("canvas");
       c.width = sz.w; c.height = sz.h;
-      renderTexture(c, tex, seed, s.c1, s.c2, s.scale, s.intensity/100);
+      renderTexture(c, tex, seed, s.c1, s.c2, s.scale, s.intensity/100, s.features);
       var isPng = type === "png";
       c.toBlob(function(blob){
         if(!blob){ setStatus("Export failed — the image could not be encoded.", false); return; }
@@ -1002,22 +1240,62 @@ var TEX_COLOUR_WORDS = {
   yellow:"#f2c200", gold:"#c9962e", brown:"#8a5a2b", beige:"#d8c49a", cream:"#f1e3c6",
   white:"#ffffff", black:"#111111", grey:"#868e96", gray:"#868e96", silver:"#adb5bd",
   olive:"#5c940d", lime:"#94d82d", coral:"#fa6b57", salmon:"#fa8072", peach:"#ffa98a",
-  lavender:"#9775fa", mint:"#63e6be", turquoise:"#1abc9c", indigo:"#3b5bdb", charcoal:"#343a40"
+  lavender:"#9775fa", mint:"#63e6be", turquoise:"#1abc9c", indigo:"#3b5bdb", charcoal:"#343a40",
+  walnut:"#5a3d26", oak:"#b0894a", teak:"#9a6b3f", mahogany:"#6e2b1f", ebony:"#2b2320",
+  chocolate:"#4e2c17", coffee:"#6f4e37", tan:"#d2b48c", khaki:"#bdb76b", ivory:"#f5efdd",
+  sand:"#d6c08a", slate:"#64707d", pearl:"#f2ede4", rose:"#e8a0b4", lilac:"#b99ce0",
+  aqua:"#4fd1c5", forest:"#2d5a2e", emerald:"#1f9d6c", ruby:"#a4123f", sapphire:"#1e4f9c",
+  honey:"#d9a441"
 };
 var TEX_TYPE_WORDS = [
   ["gold", ["gold foil","gold","foil"]],
   ["water", ["watercolour","watercolor","water colour","wash"]],
-  ["wood", ["wood grain","wood","timber","grain"]],
-  ["marble", ["marble","stone"]],
-  ["linen", ["linen","fabric","cloth"]],
+  ["wood", ["wood grain","wood","wooden","timber","hardwood","plywood","grain"]],
+  ["marble", ["marble"]],
+  ["concrete", ["concrete","cement","plaster"]],
+  ["metal", ["brushed metal","metal","steel","iron","aluminium","aluminum","chrome","titanium","copper","bronze","rust"]],
+  ["leather", ["leather","suede"]],
+  ["stone", ["granite","sandstone","limestone","basalt","stone","rock"]],
+  ["linen", ["linen","fabric","cloth","cotton","denim","burlap","canvas"]],
   ["mesh", ["gradient mesh","mesh","gradient"]],
   ["bokeh", ["bokeh","lights","light glow"]],
-  ["paper", ["craft paper","kraft paper","craft","paper"]]
+  ["paper", ["craft paper","kraft paper","craft","paper","cardboard","parchment"]]
 ];
-var TEX_STOPWORDS = { texture:1, background:1, bg:1, with:1, and:1, the:1, a:1, an:1, of:1, on:1, in:1, colour:1, color:1, colours:1, colors:1, base:1, highlight:1, second:1, seed:1, size:1, scale:1, intensity:1, by:1, x:1, px:1, please:1, make:1, create:1, generate:1, style:1, look:1, very:1, dark:1, light:1, deep:1, pale:1, bright:1 };
+var TEX_STOPWORDS = { texture:1, background:1, bg:1, with:1, and:1, the:1, a:1, an:1, of:1, on:1, in:1, colour:1, color:1, colours:1, colors:1, base:1, seed:1, size:1, by:1, x:1, px:1, please:1, make:1, create:1, generate:1, style:1, look:1, wall:1, surface:1, floor:1, panel:1, plate:1, sheet:1, backdrop:1, tone:1, tones:1, finish:1, effect:1, overall:1, natural:1, simple:1, plain:1, regular:1, seamless:1, very:1, really:1, just:1, for:1, to:1, it:1, its:1 };
+var TEX_FEATURE_NOUNS = { crack:"cracks", cracks:"cracks", cracked:"cracks", stain:"stains", stains:"stains", stained:"stains", knot:"knots", knots:"knots", rust:"rust", rusty:"rust", vein:"veins", veins:"veins", scratch:"scratches", scratches:"scratches", scratched:"scratches", pore:"pores", pores:"pores", spot:"spots", spots:"spots", mark:"marks", marks:"marks", fleck:"flecks", flecks:"flecks", hole:"pits", holes:"pits" };
+function rgbToHex(c){
+  function h(v){ v = Math.max(0, Math.min(255, Math.round(v))); return (v<16?"0":"") + v.toString(16); }
+  return "#" + h(c.r) + h(c.g) + h(c.b);
+}
+function texDist(h1, h2){
+  var a = hexToRgb(h1), b = hexToRgb(h2);
+  var dr = a.r - b.r, dg = a.g - b.g, db = a.b - b.b;
+  return Math.sqrt(dr*dr + dg*dg + db*db);
+}
+function texLum(hex){
+  var c = hexToRgb(hex);
+  return (0.2126*c.r + 0.7152*c.g + 0.0722*c.b) / 255;
+}
+function texShade(hex, delta){
+  var c = hexToRgb(hex);
+  var t = Math.max(-1, Math.min(1, delta / 100));
+  var out = t < 0 ? mix(c, BLACK, -t) : mix(c, WHITE, t);
+  return rgbToHex(out);
+}
+function transformHex(hex, mods, strength){
+  var c = hexToRgb(hex), s = strength || 1;
+  if (mods.pastel){ c = mix(c, WHITE, 0.45*s); var avg=(c.r+c.g+c.b)/3; c = mix(c, {r:avg,g:avg,b:avg}, 0.22*s); }
+  if (mods.dark) c = mix(c, BLACK, Math.min(0.62, 0.34*mods.dark*s));
+  if (mods.light) c = mix(c, WHITE, Math.min(0.62, 0.32*mods.light*s));
+  if (mods.warm){ c = { r:c.r+14*s, g:c.g+3*s, b:c.b-16*s }; }
+  if (mods.cool){ c = { r:c.r-12*s, g:c.g+2*s, b:c.b+16*s }; }
+  if (mods.aged) c = mix(c, BLACK, 0.12*s);
+  return rgbToHex(c);
+}
 function parseTexPrompt(raw){
   var work = " " + String(raw || "").toLowerCase().replace(/[^a-z0-9#\.\s-]/g, " ") + " ";
   var d = { set:{}, chips:[], unknown:[] };
+  function feat(k, v){ if (!d.features) d.features = {}; d.features[k] = v; }
   function eat(re){ var m = work.match(re); if (m) { work = work.replace(re, " "); } return m; }
   // export size: "6000 by 4000" / "6000x4000" / "size 3000"
   var szM = eat(/\b(\d{3,5})\s*(?:x|by)\s*(\d{3,5})\b/);
@@ -1026,63 +1304,195 @@ function parseTexPrompt(raw){
   // seed
   var sdM = eat(/\bseed\s+(-?\d+)\b/);
   if (sdM){ d.seed = parseInt(sdM[1], 10); d.set.seed = true; d.chips.push("Seed " + d.seed); }
+  // explicit scale / intensity numbers
+  var scM = eat(/\bscale\s+(\d+(?:\.\d+)?)\b/);
+  var inM = eat(/\bintensity\s+(\d{1,3})\b/);
+  // "crack-free" style suffixes
+  work = work.replace(/\b([a-z]+)-free\b/g, function(m, stem){
+    if (TEX_FEATURE_NOUNS[stem]){ feat(TEX_FEATURE_NOUNS[stem], false); d.chips.push("No " + TEX_FEATURE_NOUNS[stem]); }
+    return " ";
+  });
   // exact hex colours, in order: first = base, second = highlight
   var hexes = [];
   var hxM; var hxRe = /#([0-9a-f]{6})\b/g;
   while ((hxM = hxRe.exec(work)) !== null) hexes.push("#" + hxM[1]);
   if (hexes.length){ work = work.replace(/#[0-9a-f]{6}\b/g, " "); }
-  // colour words with roles
-  var wordCols = [];
-  Object.keys(TEX_COLOUR_WORDS).forEach(function(name){
-    var re = new RegExp("\\b(base|highlight|second)?\\s*" + name + "\\b");
-    var m = work.match(re);
-    if (m){ wordCols.push({ hex: TEX_COLOUR_WORDS[name], role: m[1] || null, name: name }); work = work.replace(re, " "); }
+  // tokenise what is left
+  var toks = work.match(/[a-z]+/g) || [];
+  var consumed = toks.map(function(){ return false; });
+  function consume(i){ consumed[i] = true; }
+  function isFree(i){ return i >= 0 && i < toks.length && !consumed[i]; }
+  // ---- negation: "no cracks", "without grain", "no white" — exclusion, never application
+  var excludedColours = {};
+  for (var ni = 0; ni < toks.length; ni++){
+    if (consumed[ni]) continue;
+    if (toks[ni] === "no" || toks[ni] === "without" || toks[ni] === "not"){
+      consume(ni);
+      for (var nj = ni + 1; nj < Math.min(toks.length, ni + 6); nj++){
+        var nt = toks[nj];
+        if (nt === "and" || nt === "or"){ consume(nj); continue; }
+        if (TEX_FEATURE_NOUNS[nt]){ feat(TEX_FEATURE_NOUNS[nt], false); d.chips.push("No " + TEX_FEATURE_NOUNS[nt]); consume(nj); continue; }
+        if (TEX_COLOUR_WORDS[nt]){ excludedColours[nt] = 1; d.chips.push("No " + nt); consume(nj); continue; }
+        break;
+      }
+    }
+  }
+  // ---- colour words, in prompt order, with roles and bound shade words
+  var hits = [];
+  toks.forEach(function(t, i){
+    if (!consumed[i] && TEX_COLOUR_WORDS[t] && !excludedColours[t]) hits.push({ idx:i, name:t, hex:TEX_COLOUR_WORDS[t] });
   });
   var c1 = null, c2 = null;
-  wordCols.forEach(function(wc){
-    if (wc.role === "highlight" || wc.role === "second"){ if (!c2) c2 = wc.hex; }
-    else if (!c1) c1 = wc.hex; else if (!c2) c2 = wc.hex;
+  hits.forEach(function(h){
+    var hex = h.hex, role = null;
+    // bound shade/temperature word directly before the colour ("dark walnut", "light gold", "warm brown")
+    for (var b = h.idx - 1; b >= Math.max(0, h.idx - 2); b--){
+      if (!isFree(b)) continue;
+      var bt = toks[b];
+      if (bt === "dark" || bt === "deep"){ hex = transformHex(hex, {dark:1}, 1); consume(b); break; }
+      if (bt === "light" || bt === "pale"){ hex = transformHex(hex, {light:1}, 1); consume(b); break; }
+      if (bt === "warm"){ hex = transformHex(hex, {warm:1}, 1); consume(b); break; }
+      if (bt === "cool"){ hex = transformHex(hex, {cool:1}, 1); consume(b); break; }
+      break;
+    }
+    // explicit role word before the colour
+    if (isFree(h.idx - 1)){
+      var pt = toks[h.idx - 1];
+      if (pt === "base"){ role = "c1"; consume(h.idx - 1); }
+      else if (pt === "highlight" || pt === "second"){ role = "c2"; consume(h.idx - 1); }
+    }
+    // "gold veins" — the colour naming the veins is the highlight colour
+    for (var v = h.idx + 1; v <= Math.min(toks.length - 1, h.idx + 2); v++){
+      if (toks[v] === "veins" || toks[v] === "vein"){ role = "c2"; break; }
+      if (!consumed[v] && !TEX_STOPWORDS[toks[v]]) break;
+    }
+    consume(h.idx);
+    if (role === "c2"){ if (!c2) c2 = hex; else if (!c1) c1 = hex; }
+    else if (role === "c1"){ if (!c1) c1 = hex; else if (!c2) c2 = hex; }
+    else if (!c1) c1 = hex; else if (!c2) c2 = hex;
   });
   if (hexes.length){ c1 = hexes[0]; if (hexes[1]) c2 = hexes[1]; }
-  if (c1){ d.c1 = c1; d.set.c1 = true; d.chips.push("Base " + c1.toUpperCase()); }
-  if (c2){ d.c2 = c2; d.set.c2 = true; d.chips.push("Highlight " + c2.toUpperCase()); }
-  // texture type (longest phrase first so "gold foil" beats "gold")
+  // ---- positive feature mentions: "dark stains", "cracks", "visible pores", "rust"
+  toks.forEach(function(t, i){
+    if (consumed[i]) return;
+    var f = TEX_FEATURE_NOUNS[t];
+    if (!f) return;
+    if (f === "grain") return; // grain is a wood-type word; only its negation matters (handled above)
+    feat(f, true); consume(i);
+    // a shade word directly before a feature binds to it ("dark stains")
+    if (isFree(i - 1) && (toks[i - 1] === "dark" || toks[i - 1] === "deep")){ if (f === "stains") feat("stainDark", true); consume(i - 1); }
+    if (isFree(i - 1) && toks[i - 1] === "heavy" && f === "stains"){ feat("stainDark", true); consume(i - 1); }
+    if (f === "stains") d.chips.push("Stains");
+    else if (f === "cracks") d.chips.push("Cracks");
+    else if (f === "rust"){ d.chips.push("Rust"); d.typeHint = "metal"; }
+  });
+  // ---- texture type (longest phrase first so "gold foil" beats "gold")
   var bestType = null, bestLen = -1, bestWord = "";
   TEX_TYPE_WORDS.forEach(function(tw){
     tw[1].forEach(function(w){
-      if (work.indexOf(" " + w + " ") !== -1 || work.indexOf(" " + w + ",") !== -1 || (" " + work.trim() + " ").indexOf(" " + w + " ") !== -1){
-        if (w.length > bestLen){ bestLen = w.length; bestType = tw[0]; bestWord = w; }
+      var ws = w.split(" ");
+      for (var i = 0; i + ws.length <= toks.length; i++){
+        var ok = true;
+        for (var k = 0; k < ws.length; k++){ if (consumed[i + k] || toks[i + k] !== ws[k]){ ok = false; break; } }
+        if (ok && w.length > bestLen){ bestLen = w.length; bestType = tw[0]; bestWord = w; }
       }
     });
   });
-  if (bestType){ d.texId = bestType; d.set.texId = true; d.chips.push(texById(bestType).name); work = work.replace(bestWord, " ");
-    TEX_TYPE_WORDS.forEach(function(tw){ if (tw[0] === bestType) tw[1].forEach(function(w){ work = work.split(" " + w + " ").join("  "); }); }); }
-  // scale
-  var scM = eat(/\bscale\s+(\d+(?:\.\d+)?)\b/);
-  if (scM){ d.scale = parseFloat(scM[1]); d.set.scale = true; d.chips.push("Scale " + d.scale + "×"); }
-  else if (eat(/\b(fine|delicate|small scale)\b/)){ d.scale = 0.6; d.set.scale = true; d.chips.push("Scale fine 0.60×"); }
-  else if (eat(/\b(coarse|chunky|large scale)\b/)){ d.scale = 1.8; d.set.scale = true; d.chips.push("Scale coarse 1.80×"); }
-  // intensity
-  var inM = eat(/\bintensity\s+(\d{1,3})\b/);
-  if (inM){ d.intensity = Math.max(0, Math.min(100, parseInt(inM[1], 10))); d.set.intensity = true; d.chips.push("Intensity " + d.intensity + "%"); }
-  else if (eat(/\b(vivid|strong|bold)\b/)){ d.intensity = 85; d.set.intensity = true; d.chips.push("Intensity vivid 85%"); }
-  else if (eat(/\b(soft|subtle|gentle)\b/)){ d.intensity = 30; d.set.intensity = true; d.chips.push("Intensity soft 30%"); }
+  if (!bestType && d.typeHint) bestType = d.typeHint;
+  if (bestType){
+    d.texId = bestType; d.set.texId = true; d.chips.push(texById(bestType).name);
+    var synTokens = {};
+    TEX_TYPE_WORDS.forEach(function(tw){ if (tw[0] === bestType) tw[1].forEach(function(w){ w.split(" ").forEach(function(t){ synTokens[t] = 1; }); }); });
+    toks.forEach(function(t, i){ if (synTokens[t]) consume(i); });
+    if (bestWord === "rust"){ feat("rust", true); }
+  }
+  // ---- descriptors, in prompt order (later words refine earlier ones)
+  var scaleSet = false, intSet = false;
+  toks.forEach(function(t, i){
+    if (consumed[i]) return;
+    if (t === "fine" || t === "delicate"){ d.scale = 0.6; d.set.scale = true; scaleSet = true; consume(i); }
+    else if (t === "coarse" || t === "chunky"){ d.scale = 1.8; d.set.scale = true; scaleSet = true; consume(i); }
+    else if (t === "small" && isFree(i + 1) && toks[i + 1] === "scale"){ d.scale = 0.6; d.set.scale = true; scaleSet = true; consume(i); consume(i + 1); }
+    else if (t === "large" && isFree(i + 1) && toks[i + 1] === "scale"){ d.scale = 1.8; d.set.scale = true; scaleSet = true; consume(i); consume(i + 1); }
+    else if (t === "vivid" || t === "strong" || t === "bold"){ d.intensity = 85; d.set.intensity = true; intSet = true; consume(i); }
+    else if (t === "soft" || t === "subtle" || t === "gentle"){ d.intensity = 30; d.set.intensity = true; intSet = true; consume(i); }
+    else if (t === "rough"){ d.intensity = 80; d.set.intensity = true; intSet = true; if (!d.set.scale){ d.scale = 1.5; d.set.scale = true; scaleSet = true; } consume(i); }
+    else if (t === "heavy"){ d.intensity = 85; d.set.intensity = true; intSet = true; consume(i); }
+    else if (t === "smooth"){ d.intensity = 22; d.set.intensity = true; intSet = true; consume(i); }
+    else if (t === "clean"){ d.intensity = 18; d.set.intensity = true; intSet = true; consume(i); }
+    else if (t === "polished"){ d.intensity = 35; d.set.intensity = true; intSet = true; consume(i); }
+    else if (t === "matte"){ d.intensity = 45; d.set.intensity = true; intSet = true; consume(i); }
+    else if (t === "glossy"){ d.intensity = 75; d.set.intensity = true; intSet = true; consume(i); }
+    else if (t === "old" || t === "aged" || t === "weathered" || t === "vintage" || t === "antique"){ d.aged = true; d.set.aged = true; consume(i); }
+    else if (t === "brushed"){ d.typeHint = d.typeHint || "metal"; d.chips.push("Brushed finish"); consume(i); }
+    else if (t === "horizontal"){ feat("horizontal", true); d.chips.push("Horizontal"); consume(i); }
+    else if (t === "vertical"){ feat("horizontal", false); d.chips.push("Vertical"); consume(i); }
+  });
+  if (scM){ d.scale = parseFloat(scM[1]); d.set.scale = true; scaleSet = true; }
+  if (inM){ d.intensity = Math.max(0, Math.min(100, parseInt(inM[1], 10))); d.set.intensity = true; intSet = true; }
+  if (scaleSet) d.chips.push("Scale " + d.scale.toFixed(2) + "×");
+  if (intSet) d.chips.push("Intensity " + d.intensity + "%");
+  if (d.aged) d.chips.push("Aged look");
+  // ---- global shade / temperature words not bound to a single colour
+  var mods = null;
+  toks.forEach(function(t, i){
+    if (consumed[i]) return;
+    if (t === "dark" || t === "deep"){ mods = mods || {}; mods.dark = (mods.dark || 0) + 1; consume(i); }
+    else if (t === "light" || t === "pale"){ mods = mods || {}; mods.light = (mods.light || 0) + 1; consume(i); }
+    else if (t === "bright"){ mods = mods || {}; mods.light = (mods.light || 0) + 0.7; consume(i); }
+    else if (t === "pastel"){ mods = mods || {}; mods.pastel = 1; consume(i); }
+    else if (t === "warm"){ mods = mods || {}; mods.warm = 1; consume(i); }
+    else if (t === "cool"){ mods = mods || {}; mods.cool = 1; consume(i); }
+  });
+  if (d.aged){ mods = mods || {}; mods.aged = 1; }
+  if (mods){
+    if (mods.dark) d.chips.push("Dark tone");
+    if (mods.light) d.chips.push("Light tone");
+    if (mods.pastel) d.chips.push("Pastel");
+    if (mods.warm) d.chips.push("Warm tone");
+    if (mods.cool) d.chips.push("Cool tone");
+    if (c1) c1 = transformHex(c1, mods, 1);
+    if (c2) c2 = transformHex(c2, mods, mods.pastel ? 0.55 : 0.8);
+    if (!c1 && !c2) d.modsForCurrent = mods;
+    else if (!c1) d.modsForCurrent = mods;
+  }
+  if (c1){ d.c1 = c1; d.set.c1 = true; d.chips.push("Base " + c1.toUpperCase()); }
+  if (c2){ d.c2 = c2; d.set.c2 = true; d.chips.push("Highlight " + c2.toUpperCase()); }
+  if (Object.keys(excludedColours).length){
+    d.excludedHexes = Object.keys(excludedColours).map(function(n){ return TEX_COLOUR_WORDS[n]; });
+  }
   // leftovers = not understood, said honestly
   var seen = {};
-  (work.match(/[a-z]+/g) || []).forEach(function(t){
-    if (!TEX_STOPWORDS[t] && !seen[t]){ seen[t] = 1; if (d.unknown.length < 8) d.unknown.push(t); }
+  toks.forEach(function(t, i){
+    if (!consumed[i] && !TEX_STOPWORDS[t] && !seen[t]){ seen[t] = 1; if (d.unknown.length < 8) d.unknown.push(t); }
   });
   return d;
 }
+
 function applyTexPrompt(raw){
   var d = parseTexPrompt(raw);
   if (d.set.texId) state.texId = d.texId;
   var s = state.settings[state.texId];
   if (d.set.c1) s.c1 = d.c1;
   if (d.set.c2) s.c2 = d.c2;
+  if (!s.features) s.features = {};
+  if (d.features) s.features = Object.assign({}, s.features, d.features);
+  if (d.aged && state.texId === "concrete" && !(d.features && d.features.stains === false)) s.features.stains = true;
+  if (d.modsForCurrent){
+    if (!d.set.c1) s.c1 = transformHex(s.c1, d.modsForCurrent, 1);
+    if (d.modsForCurrent.pastel && !d.set.c2) s.c2 = transformHex(s.c2, {pastel:1}, 0.5);
+  }
   if (d.set.scale) s.scale = d.scale;
   if (d.set.intensity) s.intensity = d.intensity;
   if (d.set.seed){ state.seed = d.seed; els.seed.value = d.seed; }
+  /* exclusion + contrast enforcement on the FINAL colours (incl. ones
+     that came from texture defaults): an excluded colour is never left
+     in place, and base/highlight can never sit on top of each other. */
+  (d.excludedHexes || []).forEach(function(xh){
+    if (texDist(s.c1, xh) < 42){ s.c1 = texShade(s.c2 || "#808080", texLum(xh) > 0.5 ? -20 : 20, 0); d.chips.push("Base moved off the excluded colour"); }
+    if (texDist(s.c2, xh) < 42){ s.c2 = texShade(s.c1, texLum(s.c1) > 0.5 ? -26 : 26, 0); d.chips.push("Highlight moved off the excluded colour"); }
+  });
+  if (s.c1 && s.c2 && texDist(s.c1, s.c2) < 45){ s.c2 = texShade(s.c1, texLum(s.c1) > 0.5 ? -30 : 30, 0); d.chips.push("Highlight adjusted — it was too close to the base to see"); }
   if (d.set.size){
     var ce = SIZES[SIZES.length - 1];
     ce.w = Math.max(100, Math.min(12000, d.sizeW)); ce.h = Math.max(100, Math.min(12000, d.sizeH));
@@ -1188,7 +1598,7 @@ function runSelfTest(){
         log("FAIL render " + t.name + ": " + e.message);
       }
     });
-    log(failures===0 ? "PASS all 8 textures rendered without exceptions" : "FAIL " + failures + " texture(s) threw");
+    log(failures===0 ? "PASS all " + TEXTURES.length + " textures rendered without exceptions" : "FAIL " + failures + " texture(s) threw");
 
     // (3) real full-size export blob
     var bokeh = texById("bokeh");
