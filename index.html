@@ -3,28 +3,29 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="dark" />
+<meta name="color-scheme" content="light" />
 <link rel="icon" href="data:," />
 <title>Texture Generator</title>
 <style>
   :root{
-    --bg:#0e1116;
-    --panel:#161c24;
-    --panel-2:#1b222c;
-    --line:#2a323d;
-    --line-soft:#232b35;
-    --text:#e8e6df;
-    --muted:#9aa3ad;
-    --faint:#6b7480;
-    --gold:#d9a92c;
-    --gold-bright:#f0c95c;
-    --gold-dim:#8a6d1f;
-    --radius:10px;
+    --stage:#e8ecf1;
+    --panel:#ffffff;
+    --panel-2:#f2f4f8;
+    --line:#dde2ea;
+    --line-soft:#e7ebf1;
+    --ink:#131a26;
+    --text:#232c3d;
+    --muted:#68707d;
+    --faint:#98a0ad;
+    --dark:#141a24;
+    --gold:#b97f0e;
+    --radius:12px;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none !important}
   html,body{margin:0;padding:0}
   body{
-    background:var(--bg);
+    background:var(--stage);
     color:var(--text);
     font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
     font-size:15px;
@@ -33,151 +34,216 @@
   }
   button,[role="button"],select,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
   button{font:inherit;cursor:pointer}
-  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  :focus-visible{outline:2px solid var(--dark);outline-offset:2px}
 
-  .app{width:100%;padding:18px 20px 28px}
-  @media (max-width:640px){.app{padding:14px 12px 22px}}
+  /* ---------- App frame: top bar + 3 columns ---------- */
+  .app{display:flex;flex-direction:column;min-height:100vh;width:100%}
+  .topbar{
+    display:flex;align-items:center;gap:16px;
+    background:var(--panel);border-bottom:1px solid var(--line);
+    padding:10px 18px;position:relative;z-index:5;
+  }
+  .tb-title h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.01em;color:var(--ink);white-space:nowrap}
+  .tb-title h1 .accent{color:var(--gold)}
+  .tb-sub{margin:0;color:var(--muted);font-size:12px;white-space:nowrap}
+  .tb-chip{
+    margin:0 auto;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+    padding:6px 16px;font-weight:600;font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  .tb-actions{display:flex;align-items:center;gap:14px}
+  .offline{color:var(--faint);font-size:11px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+  .btn-export-top{
+    background:var(--dark);color:#fff;border:1px solid var(--dark);border-radius:9px;padding:9px 22px;
+    font-weight:700;font-size:13.5px;min-height:40px;white-space:nowrap;
+  }
+  .btn-export-top:hover{background:#232c3d}
+  .workbench{
+    flex:1;display:grid;grid-template-columns:302px minmax(0,1fr) 302px;
+    gap:14px;padding:14px;align-items:stretch;min-height:0;
+  }
+  .inspector,.rightpanel{
+    min-width:0;
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px 16px 22px;overflow-y:auto;max-height:calc(100vh - 105px);
+  }
+  .inspector section,.rightpanel section{border-top:1px solid var(--line-soft);padding:16px 0 6px}
+  .inspector section:first-child,.rightpanel section:first-child{border-top:none;padding-top:2px}
+  .inspector h2,.rightpanel h2{
+    margin:0 0 12px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+    display:flex;justify-content:space-between;align-items:baseline;
+  }
+  h2 .hint{letter-spacing:0;text-transform:none;font-weight:400;color:var(--faint);font-size:11px}
+  .hint{color:var(--faint);font-size:12.5px;margin:8px 0 0}
 
-  header.top{
-    display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px;
-    padding-bottom:14px;border-bottom:1px solid var(--line-soft);margin-bottom:16px;
+  /* Buttons */
+  .btn{
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink);
+    padding:8px 14px;font-weight:600;white-space:nowrap;min-height:40px;
   }
-  header.top h1{
-    margin:0;font-size:24px;font-weight:700;letter-spacing:.01em;
-    font-family:Georgia,"Times New Roman",serif;font-weight:600;
-  }
-  header.top h1 .accent{color:var(--gold-bright)}
-  header.top p{margin:0;color:var(--muted);font-size:13.5px;max-width:70ch}
-  header.top .offline{
-    margin-left:auto;color:var(--faint);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
-  }
-  @media (max-width:640px){header.top .offline{margin-left:0}}
+  .btn:hover{border-color:var(--dark)}
+  .btn-gold{background:var(--dark);border-color:var(--dark);color:#fff}
+  .btn-gold:hover{background:#232c3d;border-color:#232c3d}
 
-  .layout{display:grid;grid-template-columns:350px minmax(0,1fr);gap:18px;align-items:start}
-  @media (max-width:900px){.layout{grid-template-columns:1fr}}
-
-  .panel{
-    background:var(--panel);border:1px solid var(--line-soft);border-radius:var(--radius);
-    padding:16px;
-  }
-  .panel h2{
-    margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-bright);
-  }
-  .panel section + section{margin-top:20px;padding-top:18px;border-top:1px solid var(--line-soft)}
-
-  /* Texture picker */
+  /* Texture picker cards (right panel) */
   .tex-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .tex-btn{
     display:flex;flex-direction:column;align-items:flex-start;gap:7px;
-    background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
-    color:var(--text);padding:10px 11px;min-height:52px;text-align:left;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    color:var(--ink);padding:10px 11px;min-height:58px;text-align:left;
   }
-  .tex-btn:hover{border-color:var(--gold-dim)}
-  .tex-btn.active{border-color:var(--gold);background:#232a1e;background:linear-gradient(180deg,#26241a,#1d2027);box-shadow:inset 0 0 0 1px var(--gold)}
-  .tex-btn .tname{font-size:13.5px;font-weight:600;line-height:1.2}
+  .tex-btn:hover{border-color:var(--dark)}
+  .tex-btn.active{border-color:var(--dark);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--dark)}
+  .tex-btn .tname{font-size:13px;font-weight:600;line-height:1.2}
   .tex-btn .dots{display:flex;gap:5px}
-  .tex-btn .dot{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.25)}
+  .tex-btn .dot{width:14px;height:14px;border-radius:50%;border:1px solid rgba(19,26,38,.22)}
 
   /* Seed */
   .seed-row{display:flex;gap:8px}
   .seed-row input{
-    flex:1;min-width:0;background:#0d1015;border:1px solid var(--line);border-radius:8px;
-    color:var(--text);padding:8px 10px;font:inherit;font-variant-numeric:tabular-nums;
+    flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    color:var(--ink);padding:8px 10px;font:inherit;font-variant-numeric:tabular-nums;min-height:40px;
   }
-  .btn{
-    background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--text);
-    padding:8px 14px;font-weight:600;white-space:nowrap;
-  }
-  .btn:hover{border-color:var(--gold-dim)}
-  .btn-gold{background:var(--gold);border-color:var(--gold);color:#191304}
-  .btn-gold:hover{background:var(--gold-bright);border-color:var(--gold-bright)}
-  .hint{color:var(--faint);font-size:12.5px;margin:8px 0 0}
 
-  /* Controls */
+  /* Per-texture controls (JS-built) */
   .ctl{margin-bottom:14px}
   .ctl:last-child{margin-bottom:0}
-  .ctl-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
-  .ctl-head label{font-size:13.5px;font-weight:600}
-  .ctl-head .val{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+  .ctl-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:5px}
+  .ctl-head label{font-size:13.5px;font-weight:600;color:var(--ink)}
+  .ctl-head .val{
+    color:var(--ink);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;
+    border:1px solid var(--line);border-radius:6px;background:var(--panel-2);padding:2px 9px;min-width:44px;text-align:center;
+  }
   .color-row{display:flex;align-items:center;gap:10px}
   input[type="color"]{
-    width:52px;height:38px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#0d1015;cursor:pointer;flex:none;
+    width:52px;height:38px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;flex:none;
   }
   .hex{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;text-transform:uppercase}
-  input[type="range"]{width:100%;accent-color:var(--gold);height:36px;cursor:pointer}
+  input[type="range"]{width:100%;accent-color:var(--dark);height:30px;cursor:pointer}
+
+  /* Swatch tiles (mirror the two colour controls) */
+  .swatch-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .swatch-tile{
+    display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px;min-height:0;
+  }
+  .swatch-tile:hover{border-color:var(--dark)}
+  .swatch-tile .sw{width:100%;height:46px;border-radius:7px;border:1px solid var(--line);display:block}
+  .swatch-tile .sw-name{font-size:12px;font-weight:600;color:var(--ink)}
+  .swatch-tile .sw-hex{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;text-transform:uppercase}
+
+  /* Details list */
+  .obj-list{list-style:none;margin:0;padding:0}
+  .obj-list li{
+    display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+    padding:8px 10px;border:1px solid var(--line-soft);border-radius:8px;margin-bottom:6px;
+    background:var(--panel-2);font-size:12.5px;
+  }
+  .obj-list li .k{color:var(--muted);font-weight:600}
+  .obj-list li .v{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 
   /* Export */
-  .size-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .size-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
   .size-btn{
-    background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--text);
-    padding:9px 8px;font-weight:600;font-variant-numeric:tabular-nums;min-height:44px;
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink);
+    padding:9px 8px;font-weight:600;font-variant-numeric:tabular-nums;min-height:42px;font-size:13px;
   }
-  .size-btn:hover{border-color:var(--gold-dim)}
-  .size-btn.active{border-color:var(--gold);color:var(--gold-bright);box-shadow:inset 0 0 0 1px var(--gold)}
-  .dl-row{display:flex;gap:8px;margin-top:12px}
-  .dl-row .btn{flex:1;min-height:46px;font-size:15px}
+  .size-btn:hover{border-color:var(--dark)}
+  .size-btn.active{border-color:var(--dark);color:var(--ink);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--dark)}
+  .fmt-tabs{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px;margin-bottom:12px}
+  .fmt-tabs button{flex:1;min-height:36px;border-radius:6px;font-weight:700;font-size:13px;color:var(--muted);background:none;border:none}
+  .fmt-tabs button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(19,26,38,.14)}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:5px;color:var(--ink)}
+  .field input[type="text"]{
+    width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    color:var(--ink);padding:9px 12px;font:inherit;
+  }
+  .export-main{
+    width:100%;min-height:50px;border:1px solid var(--dark);border-radius:9px;background:var(--dark);color:#fff;
+    font-weight:700;font-size:14.5px;
+  }
+  .export-main:hover{background:#232c3d}
+  .dl-row{display:flex;gap:8px;margin-top:10px}
+  .dl-row .btn{flex:1;min-height:38px;font-size:12.5px;padding:6px 4px}
   .status{color:var(--muted);font-size:12.5px;margin:10px 0 0;min-height:1.2em}
-  .status.busy{color:var(--gold-bright)}
+  .status.busy{color:var(--gold)}
 
-  /* Preview stage */
+  /* ---------- Stage ---------- */
   .stage{
-    background:var(--panel);border:1px solid var(--line-soft);border-radius:var(--radius);padding:16px;
+    min-width:0;display:flex;flex-direction:column;align-items:center;
+    overflow-y:auto;max-height:calc(100vh - 105px);padding:4px 6px 10px;
+    background:transparent;border:none;
   }
-  .stage-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:12px}
-  .stage-head .cur{font-size:17px;font-weight:700}
+  .stage-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:12px;width:100%;max-width:900px}
+  .stage-head .cur{font-size:17px;font-weight:700;color:var(--ink)}
   .stage-head .meta{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
   .stage-head .again{margin-left:auto}
   .frame{
     background:
-      repeating-conic-gradient(#12161c 0% 25%, #171c23 0% 50%) 0 0/22px 22px;
-    border:1px solid var(--line);border-radius:8px;padding:10px;
-    display:flex;align-items:center;justify-content:center;
+      repeating-conic-gradient(#eef1f5 0% 25%, #e2e7ee 0% 50%) 0 0/22px 22px;
+    border:1px solid var(--line);border-radius:10px;padding:10px;
+    display:flex;align-items:flex-start;justify-content:center;overflow:auto;width:100%;max-width:902px;min-width:0;
+    box-shadow:0 2px 14px rgba(19,26,38,.08);
   }
-  canvas#preview{display:block;max-width:100%;height:auto;border-radius:4px;box-shadow:0 6px 28px rgba(0,0,0,.5)}
-  .stage-foot{color:var(--faint);font-size:12.5px;margin:12px 0 0}
+  canvas#preview{display:block;width:100%;height:auto;border-radius:4px;box-shadow:0 6px 28px rgba(19,26,38,.18)}
+  .zoombar{
+    margin:14px auto 0;display:flex;align-items:center;gap:4px;
+    background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:4px 10px;
+    box-shadow:0 1px 6px rgba(19,26,38,.07);font-variant-numeric:tabular-nums;
+  }
+  .zoombar button{min-height:30px;width:32px;border-radius:6px;font-size:16px;font-weight:700;color:var(--ink);background:none;border:none}
+  .zoombar button:hover{background:var(--panel-2)}
+  .zoombar .zv{min-width:52px;text-align:center;font-weight:600;font-size:13px;color:var(--ink)}
+  .zoombar .zb-sep{width:1px;height:18px;background:var(--line);margin:0 8px}
+  .zoombar .zb-size{font-size:12.5px;color:var(--muted)}
+  .stage-foot{color:var(--faint);font-size:12.5px;margin:12px 0 0;text-align:center}
 
   #selftest-output{
     display:none;white-space:pre-wrap;word-break:break-word;
-    background:#0a0d11;border:1px solid var(--gold-dim);border-radius:8px;color:#cfe3b8;
-    padding:14px;margin:0 0 16px;font-size:13px;line-height:1.55;
+    background:#101408;border:1px solid var(--gold);border-radius:8px;color:#cfe3b8;
+    padding:14px;margin:14px 14px 0;font-size:13px;line-height:1.55;
   }
   #selftest-output.show{display:block}
+
+  @media (max-width:1180px){
+    .workbench{grid-template-columns:272px minmax(0,1fr) 272px}
+  }
+  @media (max-width:900px){
+    .workbench{grid-template-columns:1fr}
+    .stage{order:-1;max-height:none;overflow:visible}
+    .inspector,.rightpanel{max-height:none;overflow:visible}
+    .tb-sub,.offline{display:none}
+    .tb-chip{display:none}
+  }
+  @media (prefers-reduced-motion: reduce){*{transition:none !important}}
 </style>
 </head>
 <body>
 <div class="app">
 
-  <header class="top">
-    <h1>Texture <span class="accent">Generator</span></h1>
-    <p>Procedural background textures for stock work — painted in your browser from a seed, so any result can be reproduced exactly.</p>
-    <span class="offline">Fully offline · No sign-in</span>
+  <!-- ================= TOP BAR ================= -->
+  <header class="topbar">
+    <div class="tb-title">
+      <h1>Texture <span class="accent">Generator</span></h1>
+      <p class="tb-sub">Procedural background textures for stock — painted from a seed, reproducible exactly.</p>
+    </div>
+    <div class="tb-chip" id="sizeChip" title="Selected export size">5000 × 5000 px</div>
+    <div class="tb-actions">
+      <span class="offline">Fully offline · No sign-in</span>
+      <button class="btn-export-top" id="topExport" type="button">Export</button>
+    </div>
   </header>
 
   <pre id="selftest-output" aria-live="polite"></pre>
 
-  <div class="layout">
+  <div class="workbench">
 
-    <!-- ============ CONTROLS ============ -->
-    <div class="panel" role="region" aria-label="Texture controls">
-
-      <section aria-labelledby="h-export">
-        <h2 id="h-export">Export</h2>
-        <div class="size-grid" id="size-grid" role="group" aria-label="Export size"></div>
-        <div class="dl-row">
-          <button class="btn btn-gold" id="dl-png" type="button">Download PNG</button>
-          <button class="btn" id="dl-jpg" type="button">Download JPG</button>
-        </div>
-        <p class="status" id="status" role="status"></p>
-        <p class="hint">Exports are re-painted fresh at full size — never an upscaled preview.</p>
-      </section>
-
-      <section aria-labelledby="h-texture">
-        <h2 id="h-texture">Texture</h2>
-        <div class="tex-grid" id="tex-grid"></div>
-      </section>
+    <!-- ============ LEFT INSPECTOR ============ -->
+    <aside class="inspector">
 
       <section aria-labelledby="h-seed">
-        <h2 id="h-seed">Seed</h2>
+        <h2 id="h-seed">Generate &amp; Tweak</h2>
+        <div class="ctl-head"><label for="seed-input">Seed</label></div>
         <div class="seed-row">
           <input id="seed-input" type="number" step="1" value="42" aria-label="Seed value" />
           <button class="btn" id="randomize-btn" type="button">Randomize</button>
@@ -190,11 +256,27 @@
         <div id="controls"></div>
       </section>
 
+      <section aria-labelledby="h-swatches">
+        <h2 id="h-swatches">Color Palette Swatches</h2>
+        <div class="swatch-tiles">
+          <button type="button" class="swatch-tile" id="swatchA" aria-label="Edit the first colour">
+            <span class="sw" id="swatchABg"></span>
+            <span class="sw-name" id="swatchALabel">Colour one</span>
+            <span class="sw-hex" id="swatchAHex">#b8860b</span>
+          </button>
+          <button type="button" class="swatch-tile" id="swatchB" aria-label="Edit the second colour">
+            <span class="sw" id="swatchBBg"></span>
+            <span class="sw-name" id="swatchBLabel">Colour two</span>
+            <span class="sw-hex" id="swatchBHex">#f6d67c</span>
+          </button>
+        </div>
+        <p class="hint">These are the same two colours as the pickers in Adjust — tap a swatch to open its picker.</p>
+      </section>
 
-    </div>
+    </aside>
 
-    <!-- ============ PREVIEW ============ -->
-    <div class="stage" role="region" aria-label="Preview">
+    <!-- ============ CENTRE STAGE ============ -->
+    <main class="stage" role="region" aria-label="Preview">
       <div class="stage-head">
         <span class="cur" id="stage-name">Gold Foil</span>
         <span class="meta" id="stage-meta"></span>
@@ -203,9 +285,56 @@
       <div class="frame">
         <canvas id="preview" width="880" height="880"></canvas>
       </div>
+      <div class="zoombar" aria-label="Preview zoom">
+        <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+        <span class="zv" id="zoomLabel">100%</span>
+        <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+        <span class="zb-sep"></span>
+        <span class="zb-size" id="zoomSize">Preview 880 × 880</span>
+      </div>
       <p class="stage-foot">Preview is a reduced-size render for speed. Colours, seed and proportions match the full-size export.</p>
-    </div>
+    </main>
 
+    <!-- ============ RIGHT PANEL ============ -->
+    <aside class="rightpanel">
+
+      <section aria-labelledby="h-texture">
+        <h2 id="h-texture">Textures <span class="hint">tap one to paint it</span></h2>
+        <div class="tex-grid" id="tex-grid"></div>
+      </section>
+
+      <section aria-labelledby="h-details">
+        <h2 id="h-details">Details</h2>
+        <ul class="obj-list">
+          <li><span class="k">Texture</span><span class="v" id="dTex">Gold Foil</span></li>
+          <li><span class="k">Seed</span><span class="v" id="dSeed">42</span></li>
+          <li><span class="k">Export size</span><span class="v" id="dSize">5000 × 5000 px</span></li>
+          <li><span class="k">Painting</span><span class="v">Fresh at full size — never upscaled</span></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="h-export" id="exportBlock">
+        <h2 id="h-export">Export</h2>
+        <div class="ctl-head"><label>Export size</label></div>
+        <div class="size-grid" id="size-grid" role="group" aria-label="Export size"></div>
+        <div class="fmt-tabs" role="group" aria-label="Export format">
+          <button type="button" id="fmtPng" data-fmt="png" aria-pressed="true">PNG</button>
+          <button type="button" id="fmtJpg" data-fmt="jpg" aria-pressed="false">JPG</button>
+        </div>
+        <div class="field">
+          <label for="exportName">File name</label>
+          <input type="text" id="exportName" value="gold-foil-seed-42-5000x5000" spellcheck="false" />
+        </div>
+        <button type="button" class="export-main" id="exportMain">Export PNG</button>
+        <div class="dl-row">
+          <button class="btn btn-gold" id="dl-png" type="button">Download PNG</button>
+          <button class="btn" id="dl-jpg" type="button">Download JPG</button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+        <p class="hint">Exports are re-painted fresh at full size — never an upscaled preview.</p>
+      </section>
+
+    </aside>
   </div>
 </div>
 
@@ -774,6 +903,7 @@ function renderPreview(){
   var sz = SIZES[state.sizeIdx];
   els.stageName.textContent = tex.name;
   els.stageMeta.textContent = "Seed " + state.seed + " · Export " + sz.w + " × " + sz.h + " px";
+  if (window.__texSync) window.__texSync();
 }
 
 /* ---- export ---- */
@@ -804,7 +934,7 @@ function exportAs(type){
       var isPng = type === "png";
       c.toBlob(function(blob){
         if(!blob){ setStatus("Export failed — the image could not be encoded.", false); return; }
-        var name = tex.file + "-seed-" + seed + "-" + sz.w + "x" + sz.h + (isPng ? ".png" : ".jpg");
+        var name = exportBaseName() + (isPng ? ".png" : ".jpg");
         downloadBlob(blob, name);
         setStatus("Saved " + name + " (" + (blob.size/1048576).toFixed(1) + " MB).", false);
       }, isPng ? "image/png" : "image/jpeg", 0.92);
@@ -878,5 +1008,97 @@ if(/[?&]selftest=1(&|$)/.test(location.search)){
   else window.addEventListener("load", runSelfTest);
 }
 </script>
+
+<script>
+/* ---------- layout wiring: file name, details, tabs, zoom, swatches (presentation only) ---------- */
+(function(){
+  "use strict";
+  var nameInput = document.getElementById("exportName");
+  var nameDirty = false;
+  nameInput.addEventListener("input", function(){ nameDirty = true; });
+
+  function defaultName(){
+    var tex = texById(state.texId);
+    var sz = SIZES[state.sizeIdx];
+    return tex.file + "-seed-" + currentSeed() + "-" + sz.w + "x" + sz.h;
+  }
+  window.exportBaseName = function(){
+    var v = nameInput.value.trim().replace(/\.(png|jpe?g)$/i, "");
+    return v || defaultName();
+  };
+
+  function colourInputs(){
+    return document.querySelectorAll('#controls input[type="color"]');
+  }
+  function syncTiles(){
+    var ins = colourInputs();
+    var pairs = [["A", 0], ["B", 1]];
+    pairs.forEach(function(pr){
+      if (!ins[pr[1]]) return;
+      var inp = ins[pr[1]];
+      document.getElementById("swatch" + pr[0] + "Bg").style.background = inp.value;
+      document.getElementById("swatch" + pr[0] + "Hex").textContent = inp.value;
+      var ctl = inp.closest(".ctl");
+      var lab = ctl ? ctl.querySelector(".ctl-head label") : null;
+      if (lab) document.getElementById("swatch" + pr[0] + "Label").textContent = lab.textContent;
+    });
+  }
+  function tileClick(idx){
+    var ins = colourInputs();
+    if (ins[idx]) ins[idx].click();
+  }
+  document.getElementById("swatchA").addEventListener("click", function(){ tileClick(0); });
+  document.getElementById("swatchB").addEventListener("click", function(){ tileClick(1); });
+  document.getElementById("controls").addEventListener("input", function(ev){
+    if (ev.target && ev.target.type === "color") syncTiles();
+  });
+
+  window.__texSync = function(){
+    var tex = texById(state.texId);
+    var sz = SIZES[state.sizeIdx];
+    document.getElementById("dTex").textContent = tex.name;
+    document.getElementById("dSeed").textContent = state.seed;
+    document.getElementById("dSize").textContent = sz.w + " × " + sz.h + " px";
+    document.getElementById("sizeChip").textContent = sz.w + " × " + sz.h + " px";
+    var pv = document.getElementById("preview");
+    document.getElementById("zoomSize").textContent = "Preview " + pv.width + " × " + pv.height;
+    if (!nameDirty) nameInput.value = defaultName();
+    syncTiles();
+  };
+
+  /* format tabs + big Export button drive the original export path */
+  var fmt = "png";
+  var tabs = { png: document.getElementById("fmtPng"), jpg: document.getElementById("fmtJpg") };
+  function pickFmt(f){
+    fmt = f;
+    tabs.png.setAttribute("aria-pressed", f === "png" ? "true" : "false");
+    tabs.jpg.setAttribute("aria-pressed", f === "jpg" ? "true" : "false");
+    document.getElementById("exportMain").textContent = "Export " + f.toUpperCase();
+  }
+  tabs.png.addEventListener("click", function(){ pickFmt("png"); });
+  tabs.jpg.addEventListener("click", function(){ pickFmt("jpg"); });
+  document.getElementById("exportMain").addEventListener("click", function(){ exportAs(fmt); });
+  document.getElementById("topExport").addEventListener("click", function(){
+    document.getElementById("exportBlock").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  pickFmt("png");
+
+  /* preview zoom (preview only — exports unaffected) */
+  var steps = [0.5, 0.75, 1, 1.25, 1.5, 2], zi = 2;
+  var pv = document.getElementById("preview");
+  var zLabel = document.getElementById("zoomLabel");
+  function applyZoom(){
+    var z = steps[zi];
+    zLabel.textContent = Math.round(z * 100) + "%";
+    if (z === 1){ pv.style.width = ""; pv.style.maxWidth = ""; }
+    else { pv.style.maxWidth = "none"; pv.style.width = Math.round(880 * z) + "px"; }
+  }
+  document.getElementById("zoomIn").addEventListener("click", function(){ if (zi < steps.length - 1){ zi++; applyZoom(); } });
+  document.getElementById("zoomOut").addEventListener("click", function(){ if (zi > 0){ zi--; applyZoom(); } });
+
+  if (window.__texSync) window.__texSync();
+})();
+</script>
+
 </body>
 </html>
