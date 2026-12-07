@@ -1261,7 +1261,7 @@ var TEX_TYPE_WORDS = [
   ["bokeh", ["bokeh","lights","light glow"]],
   ["paper", ["craft paper","kraft paper","craft","paper","cardboard","parchment"]]
 ];
-var TEX_STOPWORDS = { texture:1, background:1, bg:1, with:1, and:1, the:1, a:1, an:1, of:1, on:1, in:1, colour:1, color:1, colours:1, colors:1, base:1, seed:1, size:1, by:1, x:1, px:1, please:1, make:1, create:1, generate:1, style:1, look:1, wall:1, surface:1, floor:1, panel:1, plate:1, sheet:1, backdrop:1, tone:1, tones:1, finish:1, effect:1, overall:1, natural:1, simple:1, plain:1, regular:1, seamless:1, very:1, really:1, just:1, for:1, to:1, it:1, its:1 };
+var TEX_STOPWORDS = { texture:1, background:1, bg:1, with:1, and:1, the:1, a:1, an:1, of:1, on:1, in:1, colour:1, color:1, colours:1, colors:1, base:1, seed:1, size:1, by:1, x:1, px:1, please:1, make:1, create:1, generate:1, style:1, look:1, wall:1, surface:1, floor:1, panel:1, plate:1, sheet:1, backdrop:1, tone:1, tones:1, finish:1, effect:1, overall:1, natural:1, simple:1, plain:1, regular:1, seamless:1, very:1, really:1, just:1, for:1, to:1, it:1, its:1, self:1, contained:1, "self-contained":1, single:1, file:1, html:1, web:1, app:1, application:1, website:1, tool:1, generator:1, studio:1, build:1, include:1, includes:1, ensure:1, reliable:1, turns:1, into:1, complete:1, using:1, used:1, provides:1, provide:1, features:1, feature:1, functionality:1, preview:1, instant:1, export:1, png:1, download:1, density:1, scale:1, contrast:1, palette:1, controls:1, control:1, along:1, high:1, resolution:1, producing:1, textures:1 };
 var TEX_FEATURE_NOUNS = { crack:"cracks", cracks:"cracks", cracked:"cracks", stain:"stains", stains:"stains", stained:"stains", knot:"knots", knots:"knots", rust:"rust", rusty:"rust", vein:"veins", veins:"veins", scratch:"scratches", scratches:"scratches", scratched:"scratches", pore:"pores", pores:"pores", spot:"spots", spots:"spots", mark:"marks", marks:"marks", fleck:"flecks", flecks:"flecks", hole:"pits", holes:"pits" };
 function rgbToHex(c){
   function h(v){ v = Math.max(0, Math.min(255, Math.round(v))); return (v<16?"0":"") + v.toString(16); }
@@ -1464,7 +1464,7 @@ function parseTexPrompt(raw){
   // leftovers = not understood, said honestly
   var seen = {};
   toks.forEach(function(t, i){
-    if (!consumed[i] && !TEX_STOPWORDS[t] && !seen[t]){ seen[t] = 1; if (d.unknown.length < 8) d.unknown.push(t); }
+    if (!consumed[i] && !TEX_STOPWORDS[t] && !seen[t]){ seen[t] = 1; d.unknown.push(t); }
   });
   return d;
 }
@@ -1511,8 +1511,12 @@ function applyTexPrompt(raw){
       d.chips.forEach(function(c){ var sp = document.createElement("span"); sp.className = "chip"; sp.textContent = c; chipsEl.appendChild(sp); });
     }
     if (d.unknown.length){
-      var u = document.createElement("span"); u.className = "chip unknown";
-      u.textContent = "Not understood: " + d.unknown.join(", "); chipsEl.appendChild(u);
+      d.unknown.slice(0, 8).forEach(function(w){ var u = document.createElement("span"); u.className = "chip unknown"; u.textContent = "Not understood: " + w; chipsEl.appendChild(u); });
+      if (d.unknown.length > 8){
+        var det = document.createElement("details"); det.className = "chip unknown";
+        det.innerHTML = "<summary style=\"cursor:pointer\">+" + (d.unknown.length - 8) + " more words not used</summary>" + d.unknown.slice(8).join(", ");
+        chipsEl.appendChild(det);
+      }
     }
     chipsEl.classList.toggle("show", d.chips.length > 0 || d.unknown.length > 0);
   }
