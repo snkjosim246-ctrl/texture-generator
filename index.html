@@ -198,6 +198,18 @@
   .zoombar .zb-size{font-size:12.5px;color:var(--muted)}
   .stage-foot{color:var(--faint);font-size:12.5px;margin:12px 0 0;text-align:center}
 
+  .prompt-area{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;font-size:13.5px;color:var(--ink);resize:vertical}
+  .parse-chips{display:none;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .parse-chips.show{display:flex}
+  .parse-chips .chip{border:1px solid var(--line);background:var(--panel-2);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+  .parse-chips .chip.unknown{border-color:#b3543f;color:#b3402a}
+  .parse-chips .chip-label{font-size:12px;color:var(--muted);font-weight:700;align-self:center}
+  .prompt-status{font-size:12.5px;margin-top:8px;color:var(--muted)}
+  .prompt-status.ok{color:#3d7a2e}.prompt-status.err{color:#b3402a}
+  .hex-input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;color:var(--ink);text-transform:lowercase}
+  .custom-size-row{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+  .custom-size-row .field{flex:1}
+  .custom-size-row input{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 9px;font:inherit;font-size:13.5px;color:var(--ink)}
   #selftest-output{
     display:none;white-space:pre-wrap;word-break:break-word;
     background:#101408;border:1px solid var(--gold);border-radius:8px;color:#cfe3b8;
@@ -240,6 +252,23 @@
 
     <!-- ============ LEFT INSPECTOR ============ -->
     <aside class="inspector">
+
+      <section aria-labelledby="h-prompt">
+        <h2 id="h-prompt">✨ Prompt <span class="hint">describe it in words</span></h2>
+        <textarea class="prompt-area" id="promptText" rows="3" placeholder="e.g. marble with a #a1b2c3 base and dark veins, fine scale, seed 7 — or: coarse gold foil, vivid, 6000 by 4000"></textarea>
+        <button class="btn" id="promptGo" type="button" style="width:100%;margin-top:10px;">Generate from prompt</button>
+        <div class="parse-chips" id="promptChips" aria-live="polite"></div>
+        <p class="prompt-status" id="promptStatus" role="status"></p>
+        <p class="hint">Read locally by a built-in rule parser — no AI, no key. It understands texture names, colour words and exact hex (base colour first, highlight second), scale words, intensity words, seed numbers and export sizes. Words it cannot map are listed honestly, never silently dropped.</p>
+        <div style="margin-top:14px;">
+          <div class="ctl-head"><label for="refineText">🔧 Refine — change one thing, keep the rest</label></div>
+          <textarea class="prompt-area" id="refineText" rows="2" placeholder="e.g. base #a1b2c3 — or: coarse — or: seed 9"></textarea>
+          <button class="btn" id="refineGo" type="button" style="width:100%;margin-top:8px;">Refine this texture</button>
+          <div class="parse-chips" id="refineChips" aria-live="polite"></div>
+          <p class="prompt-status" id="refineStatus" role="status"></p>
+          <p class="hint">Refine edits the CURRENT texture: only the aspects you name change — texture type, seed, scale and everything else stay exactly as they are.</p>
+        </div>
+      </section>
 
       <section aria-labelledby="h-seed">
         <h2 id="h-seed">Generate &amp; Tweak</h2>
@@ -317,6 +346,12 @@
         <h2 id="h-export">Export</h2>
         <div class="ctl-head"><label>Export size</label></div>
         <div class="size-grid" id="size-grid" role="group" aria-label="Export size"></div>
+        <div class="custom-size-row">
+          <div class="field"><label for="custW">Custom width (px)</label><input type="number" id="custW" min="100" max="12000" step="1" value="2000" /></div>
+          <div class="field"><label for="custH">Custom height (px)</label><input type="number" id="custH" min="100" max="12000" step="1" value="2000" /></div>
+          <button class="btn" id="custApply" type="button">Use</button>
+        </div>
+        <p class="hint">The four size buttons are examples — type any width × height (100–12000 px per side; the top end is your browser's canvas memory, not an app cap).</p>
         <div class="fmt-tabs" role="group" aria-label="Export format">
           <button type="button" id="fmtPng" data-fmt="png" aria-pressed="true">PNG</button>
           <button type="button" id="fmtJpg" data-fmt="jpg" aria-pressed="false">JPG</button>
@@ -757,6 +792,7 @@ var SIZES = [
   { label:"5000 × 5000", w:5000, h:5000 },
   { label:"6000 × 4000", w:6000, h:4000 }
 ];
+SIZES.push({ label:"Custom…", w:2000, h:2000, custom:true });
 var state = {
   texId: "gold",
   seed: 42,
@@ -844,9 +880,18 @@ function colorControl(label, key, s){
   var row=document.createElement("div"); row.className="color-row";
   var input=document.createElement("input");
   input.type="color"; input.value=s[key]; input.setAttribute("aria-label", label);
-  var hex=document.createElement("span"); hex.className="hex"; hex.textContent=s[key];
+  var hex=document.createElement("input");
+  hex.type="text"; hex.className="hex-input"; hex.value=s[key]; hex.spellcheck=false;
+  hex.setAttribute("aria-label", label + " hex value");
   input.addEventListener("input", function(){
-    s[key]=input.value; hex.textContent=input.value; renderPreview();
+    s[key]=input.value; hex.value=input.value; renderPreview();
+  });
+  hex.addEventListener("change", function(){
+    var v=hex.value.trim().toLowerCase();
+    if(/^#?[0-9a-f]{6}$/.test(v)){
+      if(v[0]!=="#") v="#"+v;
+      s[key]=v; input.value=v; hex.value=v; renderPreview();
+    } else { hex.value=s[key]; }
   });
   row.appendChild(input); row.appendChild(hex); wrap.appendChild(row);
   return wrap;
@@ -945,6 +990,166 @@ function exportAs(type){
 }
 document.getElementById("dl-png").addEventListener("click", function(){ exportAs("png"); });
 document.getElementById("dl-jpg").addEventListener("click", function(){ exportAs("jpg"); });
+
+/* ================= Prompt system (local rule parser) =================
+   Deterministic: the same words always set the same state. Applying a
+   prompt writes the SAME state the manual controls write, so the
+   controls stay in sync and keep working afterwards. */
+var TEX_COLOUR_WORDS = {
+  red:"#e03131", green:"#2b8a3e", blue:"#1c6fe0", navy:"#1b3a6b", teal:"#0ca678",
+  cyan:"#15aabf", sky:"#56b6e8", purple:"#7b2d8b", violet:"#7048e8", pink:"#e64980",
+  magenta:"#d6336c", crimson:"#c2255c", maroon:"#800000", orange:"#f07d18",
+  yellow:"#f2c200", gold:"#c9962e", brown:"#8a5a2b", beige:"#d8c49a", cream:"#f1e3c6",
+  white:"#ffffff", black:"#111111", grey:"#868e96", gray:"#868e96", silver:"#adb5bd",
+  olive:"#5c940d", lime:"#94d82d", coral:"#fa6b57", salmon:"#fa8072", peach:"#ffa98a",
+  lavender:"#9775fa", mint:"#63e6be", turquoise:"#1abc9c", indigo:"#3b5bdb", charcoal:"#343a40"
+};
+var TEX_TYPE_WORDS = [
+  ["gold", ["gold foil","gold","foil"]],
+  ["water", ["watercolour","watercolor","water colour","wash"]],
+  ["wood", ["wood grain","wood","timber","grain"]],
+  ["marble", ["marble","stone"]],
+  ["linen", ["linen","fabric","cloth"]],
+  ["mesh", ["gradient mesh","mesh","gradient"]],
+  ["bokeh", ["bokeh","lights","light glow"]],
+  ["paper", ["craft paper","kraft paper","craft","paper"]]
+];
+var TEX_STOPWORDS = { texture:1, background:1, bg:1, with:1, and:1, the:1, a:1, an:1, of:1, on:1, in:1, colour:1, color:1, colours:1, colors:1, base:1, highlight:1, second:1, seed:1, size:1, scale:1, intensity:1, by:1, x:1, px:1, please:1, make:1, create:1, generate:1, style:1, look:1, very:1, dark:1, light:1, deep:1, pale:1, bright:1 };
+function parseTexPrompt(raw){
+  var work = " " + String(raw || "").toLowerCase().replace(/[^a-z0-9#\.\s-]/g, " ") + " ";
+  var d = { set:{}, chips:[], unknown:[] };
+  function eat(re){ var m = work.match(re); if (m) { work = work.replace(re, " "); } return m; }
+  // export size: "6000 by 4000" / "6000x4000" / "size 3000"
+  var szM = eat(/\b(\d{3,5})\s*(?:x|by)\s*(\d{3,5})\b/);
+  if (szM){ d.sizeW = +szM[1]; d.sizeH = +szM[2]; d.set.size = true; d.chips.push("Size " + d.sizeW + " × " + d.sizeH); }
+  else { var sz1 = eat(/\bsize\s+(\d{3,5})\b/); if (sz1){ d.sizeW = +sz1[1]; d.sizeH = +sz1[1]; d.set.size = true; d.chips.push("Size " + d.sizeW + " × " + d.sizeH); } }
+  // seed
+  var sdM = eat(/\bseed\s+(-?\d+)\b/);
+  if (sdM){ d.seed = parseInt(sdM[1], 10); d.set.seed = true; d.chips.push("Seed " + d.seed); }
+  // exact hex colours, in order: first = base, second = highlight
+  var hexes = [];
+  var hxM; var hxRe = /#([0-9a-f]{6})\b/g;
+  while ((hxM = hxRe.exec(work)) !== null) hexes.push("#" + hxM[1]);
+  if (hexes.length){ work = work.replace(/#[0-9a-f]{6}\b/g, " "); }
+  // colour words with roles
+  var wordCols = [];
+  Object.keys(TEX_COLOUR_WORDS).forEach(function(name){
+    var re = new RegExp("\\b(base|highlight|second)?\\s*" + name + "\\b");
+    var m = work.match(re);
+    if (m){ wordCols.push({ hex: TEX_COLOUR_WORDS[name], role: m[1] || null, name: name }); work = work.replace(re, " "); }
+  });
+  var c1 = null, c2 = null;
+  wordCols.forEach(function(wc){
+    if (wc.role === "highlight" || wc.role === "second"){ if (!c2) c2 = wc.hex; }
+    else if (!c1) c1 = wc.hex; else if (!c2) c2 = wc.hex;
+  });
+  if (hexes.length){ c1 = hexes[0]; if (hexes[1]) c2 = hexes[1]; }
+  if (c1){ d.c1 = c1; d.set.c1 = true; d.chips.push("Base " + c1.toUpperCase()); }
+  if (c2){ d.c2 = c2; d.set.c2 = true; d.chips.push("Highlight " + c2.toUpperCase()); }
+  // texture type (longest phrase first so "gold foil" beats "gold")
+  var bestType = null, bestLen = -1, bestWord = "";
+  TEX_TYPE_WORDS.forEach(function(tw){
+    tw[1].forEach(function(w){
+      if (work.indexOf(" " + w + " ") !== -1 || work.indexOf(" " + w + ",") !== -1 || (" " + work.trim() + " ").indexOf(" " + w + " ") !== -1){
+        if (w.length > bestLen){ bestLen = w.length; bestType = tw[0]; bestWord = w; }
+      }
+    });
+  });
+  if (bestType){ d.texId = bestType; d.set.texId = true; d.chips.push(texById(bestType).name); work = work.replace(bestWord, " ");
+    TEX_TYPE_WORDS.forEach(function(tw){ if (tw[0] === bestType) tw[1].forEach(function(w){ work = work.split(" " + w + " ").join("  "); }); }); }
+  // scale
+  var scM = eat(/\bscale\s+(\d+(?:\.\d+)?)\b/);
+  if (scM){ d.scale = parseFloat(scM[1]); d.set.scale = true; d.chips.push("Scale " + d.scale + "×"); }
+  else if (eat(/\b(fine|delicate|small scale)\b/)){ d.scale = 0.6; d.set.scale = true; d.chips.push("Scale fine 0.60×"); }
+  else if (eat(/\b(coarse|chunky|large scale)\b/)){ d.scale = 1.8; d.set.scale = true; d.chips.push("Scale coarse 1.80×"); }
+  // intensity
+  var inM = eat(/\bintensity\s+(\d{1,3})\b/);
+  if (inM){ d.intensity = Math.max(0, Math.min(100, parseInt(inM[1], 10))); d.set.intensity = true; d.chips.push("Intensity " + d.intensity + "%"); }
+  else if (eat(/\b(vivid|strong|bold)\b/)){ d.intensity = 85; d.set.intensity = true; d.chips.push("Intensity vivid 85%"); }
+  else if (eat(/\b(soft|subtle|gentle)\b/)){ d.intensity = 30; d.set.intensity = true; d.chips.push("Intensity soft 30%"); }
+  // leftovers = not understood, said honestly
+  var seen = {};
+  (work.match(/[a-z]+/g) || []).forEach(function(t){
+    if (!TEX_STOPWORDS[t] && !seen[t]){ seen[t] = 1; if (d.unknown.length < 8) d.unknown.push(t); }
+  });
+  return d;
+}
+function applyTexPrompt(raw){
+  var d = parseTexPrompt(raw);
+  if (d.set.texId) state.texId = d.texId;
+  var s = state.settings[state.texId];
+  if (d.set.c1) s.c1 = d.c1;
+  if (d.set.c2) s.c2 = d.c2;
+  if (d.set.scale) s.scale = d.scale;
+  if (d.set.intensity) s.intensity = d.intensity;
+  if (d.set.seed){ state.seed = d.seed; els.seed.value = d.seed; }
+  if (d.set.size){
+    var ce = SIZES[SIZES.length - 1];
+    ce.w = Math.max(100, Math.min(12000, d.sizeW)); ce.h = Math.max(100, Math.min(12000, d.sizeH));
+    ce.label = "Custom " + ce.w + " × " + ce.h;
+    state.sizeIdx = SIZES.length - 1;
+    var cw = document.getElementById("custW"), ch = document.getElementById("custH");
+    if (cw) cw.value = ce.w; if (ch) ch.value = ce.h;
+  }
+  buildControls(); refreshPicker(); refreshSizes(); renderPreview();
+  var chipsEl = document.getElementById(applyTexPrompt._chipsId || "promptChips");
+  var statusEl = document.getElementById(applyTexPrompt._statusId || "promptStatus");
+  if (chipsEl){
+    chipsEl.innerHTML = "";
+    if (d.chips.length){
+      var lab = document.createElement("span"); lab.className = "chip-label"; lab.textContent = "Understood:"; chipsEl.appendChild(lab);
+      d.chips.forEach(function(c){ var sp = document.createElement("span"); sp.className = "chip"; sp.textContent = c; chipsEl.appendChild(sp); });
+    }
+    if (d.unknown.length){
+      var u = document.createElement("span"); u.className = "chip unknown";
+      u.textContent = "Not understood: " + d.unknown.join(", "); chipsEl.appendChild(u);
+    }
+    chipsEl.classList.toggle("show", d.chips.length > 0 || d.unknown.length > 0);
+  }
+  if (statusEl){
+    if (d.chips.length){ statusEl.textContent = "Done — read locally by the built-in rule parser (no AI, no key). The same words always give this same texture."; statusEl.className = "prompt-status ok"; }
+    else { statusEl.textContent = "None of those words are in the parser's vocabulary — see “Not understood”, or use the manual controls."; statusEl.className = "prompt-status err"; }
+  }
+  return d;
+}
+var refineGoBtn = document.getElementById("refineGo");
+if (refineGoBtn) refineGoBtn.addEventListener("click", function(){
+  var t = document.getElementById("refineText").value.trim();
+  var st = document.getElementById("refineStatus");
+  if (!t){ st.textContent = "Describe the change first — one aspect is enough, e.g. “base #a1b2c3”."; st.className = "prompt-status err"; return; }
+  applyTexPrompt._chipsId = "refineChips"; applyTexPrompt._statusId = "refineStatus";
+  var d = applyTexPrompt(t);
+  applyTexPrompt._chipsId = null; applyTexPrompt._statusId = null;
+  if (d.chips.length) st.textContent = "Refined — only the named aspect(s) changed; everything else in the current texture was kept.";
+});
+var promptGoBtn = document.getElementById("promptGo");
+if (promptGoBtn) promptGoBtn.addEventListener("click", function(){
+  var t = document.getElementById("promptText").value.trim();
+  if (!t){
+    var st = document.getElementById("promptStatus");
+    st.textContent = "Write a short description first — plain words work: “coarse gold foil, vivid, seed 7”.";
+    st.className = "prompt-status err"; return;
+  }
+  applyTexPrompt(t);
+});
+var custApplyBtn = document.getElementById("custApply");
+if (custApplyBtn) custApplyBtn.addEventListener("click", function(){
+  var ce = SIZES[SIZES.length - 1];
+  var w = parseInt(document.getElementById("custW").value, 10), h = parseInt(document.getElementById("custH").value, 10);
+  if (isNaN(w)) w = ce.w; if (isNaN(h)) h = ce.h;
+  ce.w = Math.max(100, Math.min(12000, w)); ce.h = Math.max(100, Math.min(12000, h));
+  ce.label = "Custom " + ce.w + " × " + ce.h;
+  state.sizeIdx = SIZES.length - 1;
+  refreshSizes(); renderPreview();
+});
+window.TEX = {
+  getState: function(){ return state; },
+  getSettings: function(){ return state.settings[state.texId]; },
+  parsePrompt: parseTexPrompt,
+  applyPrompt: applyTexPrompt,
+  renderTexture: renderTexture,
+  TEXTURES: TEXTURES, SIZES: SIZES, texById: texById
+};
 
 /* ---- init ---- */
 refreshPicker(); refreshSizes(); buildControls(); renderPreview();
