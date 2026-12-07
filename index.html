@@ -648,7 +648,7 @@ function paintLinen(ctx, w, h, P, rng){
   var slubs = Math.round(20+P.intensity*60);
   for(i=0;i<slubs;i++){
     var horiz = rng()<0.5, sx=rng()*w, sy=rng()*h, len=(0.03+rng()*0.12)*w;
-    ctx.strokeStyle = rgbStr(rng()<0.5?tint(P.c1,0.3):P.c2, 0.20+rng()*0.2);
+    ctx.strokeStyle = rgbStr(rng()<0.5?tint(P.c1,0.3):mix(P.c2,P.c1,0.55), 0.14+rng()*0.14);
     ctx.lineWidth = Math.max(1, thread*(0.5+rng()*0.7));
     ctx.beginPath(); ctx.moveTo(sx,sy);
     if(horiz) ctx.lineTo(sx+len, sy+(rng()-0.5)*3); else ctx.lineTo(sx+(rng()-0.5)*3, sy+len);
@@ -1245,7 +1245,7 @@ var TEX_COLOUR_WORDS = {
   chocolate:"#4e2c17", coffee:"#6f4e37", tan:"#d2b48c", khaki:"#bdb76b", ivory:"#f5efdd",
   sand:"#d6c08a", slate:"#64707d", pearl:"#f2ede4", rose:"#e8a0b4", lilac:"#b99ce0",
   aqua:"#4fd1c5", forest:"#2d5a2e", emerald:"#1f9d6c", ruby:"#a4123f", sapphire:"#1e4f9c",
-  honey:"#d9a441"
+  honey:"#d9a441", sage:"#a8b5a0", rosegold:"#dfa08e"
 };
 var TEX_TYPE_WORDS = [
   ["gold", ["gold foil","gold","foil"]],
@@ -1313,6 +1313,7 @@ function parseTexPrompt(raw){
     return " ";
   });
   // exact hex colours, in order: first = base, second = highlight
+  work = work.replace(/\brose gold\b/g, "rosegold");
   var hexes = [];
   var hxM; var hxRe = /#([0-9a-f]{6})\b/g;
   while ((hxM = hxRe.exec(work)) !== null) hexes.push("#" + hxM[1]);
@@ -1371,7 +1372,8 @@ function parseTexPrompt(raw){
     else if (role === "c1"){ if (!c1) c1 = hex; else if (!c2) c2 = hex; }
     else if (!c1) c1 = hex; else if (!c2) c2 = hex;
   });
-  if (hexes.length){ c1 = hexes[0]; if (hexes[1]) c2 = hexes[1]; }
+  var hexC1 = false, hexC2 = false;
+  if (hexes.length){ c1 = hexes[0]; hexC1 = true; if (hexes[1]){ c2 = hexes[1]; hexC2 = true; } }
   // ---- positive feature mentions: "dark stains", "cracks", "visible pores", "rust"
   toks.forEach(function(t, i){
     if (consumed[i]) return;
@@ -1451,8 +1453,8 @@ function parseTexPrompt(raw){
     if (mods.pastel) d.chips.push("Pastel");
     if (mods.warm) d.chips.push("Warm tone");
     if (mods.cool) d.chips.push("Cool tone");
-    if (c1) c1 = transformHex(c1, mods, 1);
-    if (c2) c2 = transformHex(c2, mods, mods.pastel ? 0.55 : 0.8);
+    if (c1 && !hexC1) c1 = transformHex(c1, mods, 1);
+    if (c2 && !hexC2) c2 = transformHex(c2, mods, mods.pastel ? 0.55 : 0.8);
     if (!c1 && !c2) d.modsForCurrent = mods;
     else if (!c1) d.modsForCurrent = mods;
   }
