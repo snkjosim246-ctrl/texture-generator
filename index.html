@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Texture Generator</title>
+<style>
+  :root{
+    --bg:#0e1116;
+    --panel:#161c24;
+    --panel-2:#1b222c;
+    --line:#2a323d;
+    --line-soft:#232b35;
+    --text:#e8e6df;
+    --muted:#9aa3ad;
+    --faint:#6b7480;
+    --gold:#d9a92c;
+    --gold-bright:#f0c95c;
+    --gold-dim:#8a6d1f;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:15px;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  button,[role="button"],select,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  button{font:inherit;cursor:pointer}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+  .app{width:100%;padding:18px 20px 28px}
+  @media (max-width:640px){.app{padding:14px 12px 22px}}
+
+  header.top{
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px;
+    padding-bottom:14px;border-bottom:1px solid var(--line-soft);margin-bottom:16px;
+  }
+  header.top h1{
+    margin:0;font-size:24px;font-weight:700;letter-spacing:.01em;
+    font-family:Georgia,"Times New Roman",serif;font-weight:600;
+  }
+  header.top h1 .accent{color:var(--gold-bright)}
+  header.top p{margin:0;color:var(--muted);font-size:13.5px;max-width:70ch}
+  header.top .offline{
+    margin-left:auto;color:var(--faint);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+  }
+  @media (max-width:640px){header.top .offline{margin-left:0}}
+
+  .layout{display:grid;grid-template-columns:350px minmax(0,1fr);gap:18px;align-items:start}
+  @media (max-width:900px){.layout{grid-template-columns:1fr}}
+
+  .panel{
+    background:var(--panel);border:1px solid var(--line-soft);border-radius:var(--radius);
+    padding:16px;
+  }
+  .panel h2{
+    margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-bright);
+  }
+  .panel section + section{margin-top:20px;padding-top:18px;border-top:1px solid var(--line-soft)}
+
+  /* Texture picker */
+  .tex-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tex-btn{
+    display:flex;flex-direction:column;align-items:flex-start;gap:7px;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+    color:var(--text);padding:10px 11px;min-height:52px;text-align:left;
+  }
+  .tex-btn:hover{border-color:var(--gold-dim)}
+  .tex-btn.active{border-color:var(--gold);background:#232a1e;background:linear-gradient(180deg,#26241a,#1d2027);box-shadow:inset 0 0 0 1px var(--gold)}
+  .tex-btn .tname{font-size:13.5px;font-weight:600;line-height:1.2}
+  .tex-btn .dots{display:flex;gap:5px}
+  .tex-btn .dot{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.25)}
+
+  /* Seed */
+  .seed-row{display:flex;gap:8px}
+  .seed-row input{
+    flex:1;min-width:0;background:#0d1015;border:1px solid var(--line);border-radius:8px;
+    color:var(--text);padding:8px 10px;font:inherit;font-variant-numeric:tabular-nums;
+  }
+  .btn{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--text);
+    padding:8px 14px;font-weight:600;white-space:nowrap;
+  }
+  .btn:hover{border-color:var(--gold-dim)}
+  .btn-gold{background:var(--gold);border-color:var(--gold);color:#191304}
+  .btn-gold:hover{background:var(--gold-bright);border-color:var(--gold-bright)}
+  .hint{color:var(--faint);font-size:12.5px;margin:8px 0 0}
+
+  /* Controls */
+  .ctl{margin-bottom:14px}
+  .ctl:last-child{margin-bottom:0}
+  .ctl-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+  .ctl-head label{font-size:13.5px;font-weight:600}
+  .ctl-head .val{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+  .color-row{display:flex;align-items:center;gap:10px}
+  input[type="color"]{
+    width:52px;height:38px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#0d1015;cursor:pointer;flex:none;
+  }
+  .hex{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;text-transform:uppercase}
+  input[type="range"]{width:100%;accent-color:var(--gold);height:36px;cursor:pointer}
+
+  /* Export */
+  .size-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .size-btn{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--text);
+    padding:9px 8px;font-weight:600;font-variant-numeric:tabular-nums;min-height:44px;
+  }
+  .size-btn:hover{border-color:var(--gold-dim)}
+  .size-btn.active{border-color:var(--gold);color:var(--gold-bright);box-shadow:inset 0 0 0 1px var(--gold)}
+  .dl-row{display:flex;gap:8px;margin-top:12px}
+  .dl-row .btn{flex:1;min-height:46px;font-size:15px}
+  .status{color:var(--muted);font-size:12.5px;margin:10px 0 0;min-height:1.2em}
+  .status.busy{color:var(--gold-bright)}
+
+  /* Preview stage */
+  .stage{
+    background:var(--panel);border:1px solid var(--line-soft);border-radius:var(--radius);padding:16px;
+  }
+  .stage-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:12px}
+  .stage-head .cur{font-size:17px;font-weight:700}
+  .stage-head .meta{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+  .stage-head .again{margin-left:auto}
+  .frame{
+    background:
+      repeating-conic-gradient(#12161c 0% 25%, #171c23 0% 50%) 0 0/22px 22px;
+    border:1px solid var(--line);border-radius:8px;padding:10px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  canvas#preview{display:block;max-width:100%;height:auto;border-radius:4px;box-shadow:0 6px 28px rgba(0,0,0,.5)}
+  .stage-foot{color:var(--faint);font-size:12.5px;margin:12px 0 0}
+
+  #selftest-output{
+    display:none;white-space:pre-wrap;word-break:break-word;
+    background:#0a0d11;border:1px solid var(--gold-dim);border-radius:8px;color:#cfe3b8;
+    padding:14px;margin:0 0 16px;font-size:13px;line-height:1.55;
+  }
+  #selftest-output.show{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <h1>Texture <span class="accent">Generator</span></h1>
+    <p>Procedural background textures for stock work — painted in your browser from a seed, so any result can be reproduced exactly.</p>
+    <span class="offline">Fully offline · No sign-in</span>
+  </header>
+
+  <pre id="selftest-output" aria-live="polite"></pre>
+
+  <div class="layout">
+
+    <!-- ============ CONTROLS ============ -->
+    <div class="panel" role="region" aria-label="Texture controls">
+
+      <section aria-labelledby="h-texture">
+        <h2 id="h-texture">Texture</h2>
+        <div class="tex-grid" id="tex-grid"></div>
+      </section>
+
+      <section aria-labelledby="h-seed">
+        <h2 id="h-seed">Seed</h2>
+        <div class="seed-row">
+          <input id="seed-input" type="number" step="1" value="42" aria-label="Seed value" />
+          <button class="btn" id="randomize-btn" type="button">Randomize</button>
+        </div>
+        <p class="hint">Same seed + same settings always paints the identical texture. Type any number to revisit a result.</p>
+      </section>
+
+      <section aria-labelledby="h-adjust">
+        <h2 id="h-adjust">Adjust — <span id="adjust-name">Gold Foil</span></h2>
+        <div id="controls"></div>
+      </section>
+
+      <section aria-labelledby="h-export">
+        <h2 id="h-export">Export</h2>
+        <div class="size-grid" id="size-grid" role="group" aria-label="Export size"></div>
+        <div class="dl-row">
+          <button class="btn btn-gold" id="dl-png" type="button">Download PNG</button>
+          <button class="btn" id="dl-jpg" type="button">Download JPG</button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+        <p class="hint">Exports are re-painted fresh at full size — never an upscaled preview.</p>
+      </section>
+
+    </div>
+
+    <!-- ============ PREVIEW ============ -->
+    <div class="stage" role="region" aria-label="Preview">
+      <div class="stage-head">
+        <span class="cur" id="stage-name">Gold Foil</span>
+        <span class="meta" id="stage-meta"></span>
+        <button class="btn again" id="again-btn" type="button">New variation</button>
+      </div>
+      <div class="frame">
+        <canvas id="preview" width="880" height="880"></canvas>
+      </div>
+      <p class="stage-foot">Preview is a reduced-size render for speed. Colours, seed and proportions match the full-size export.</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Seeded RNG ================= */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ================= Colour helpers ================= */
+function hexToRgb(hex){
+  var h = String(hex).replace("#","");
+  if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var n = parseInt(h, 16);
+  return { r:(n>>16)&255, g:(n>>8)&255, b:n&255 };
+}
+function rgbStr(c, a){
+  if(a === undefined) return "rgb(" + (c.r|0) + "," + (c.g|0) + "," + (c.b|0) + ")";
+  return "rgba(" + (c.r|0) + "," + (c.g|0) + "," + (c.b|0) + "," + a + ")";
+}
+function mix(a, b, t){
+  return { r:a.r+(b.r-a.r)*t, g:a.g+(b.g-a.g)*t, b:a.b+(b.b-a.b)*t };
+}
+var WHITE = {r:255,g:255,b:255}, BLACK = {r:0,g:0,b:0};
+function tint(c, t){ return mix(c, WHITE, t); }
+function shade(c, t){ return mix(c, BLACK, t); }
+function pick(rng, arr){ return arr[Math.floor(rng()*arr.length)]; }
+
+/* ================= Texture painters =================
+   Each painter: (ctx, w, h, P, rng)
+   P = { c1, c2 (rgb), scale (0.4–2.4), intensity (0–1) }
+   All positions are relative to w/h so any size reproduces the design. */
+
+function paintGoldFoil(ctx, w, h, P, rng){
+  var base = P.c1, lite = P.c2;
+  ctx.fillStyle = rgbStr(base); ctx.fillRect(0,0,w,h);
+  // soft tonal patches
+  var i, x, y, r;
+  for(i=0;i<26;i++){
+    x=rng()*w; y=rng()*h; r=(0.12+rng()*0.30)*w*P.scale;
+    var g=ctx.createRadialGradient(x,y,0,x,y,r);
+    var c = rng()<0.5 ? tint(base,0.25) : shade(base,0.25);
+    g.addColorStop(0, rgbStr(c, 0.20)); g.addColorStop(1, rgbStr(c,0));
+    ctx.fillStyle=g; ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  // crumpled facets
+  var facets = Math.round(50 + P.intensity*170);
+  for(i=0;i<facets;i++){
+    x=rng()*w; y=rng()*h;
+    r=(0.02+rng()*0.075)*w*P.scale;
+    var tone = rng();
+    var fc = tone<0.4 ? mix(base, lite, rng()*0.8)
+           : tone<0.75 ? tint(base, 0.15+rng()*0.45)
+           : shade(base, 0.10+rng()*0.35);
+    ctx.fillStyle = rgbStr(fc, 0.10 + rng()*0.22*P.intensity + 0.05);
+    ctx.beginPath();
+    var n = 3 + Math.floor(rng()*3), a0 = rng()*Math.PI*2;
+    for(var k=0;k<n;k++){
+      var ang = a0 + (k/n)*Math.PI*2 + (rng()-0.5)*0.5;
+      var rr = r*(0.5+rng()*0.8);
+      var px = x+Math.cos(ang)*rr, py = y+Math.sin(ang)*rr;
+      if(k===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  // crease lines
+  ctx.lineCap="round";
+  var lines = Math.round(24 + P.intensity*50);
+  for(i=0;i<lines;i++){
+    x=rng()*w; y=rng()*h;
+    var len=(0.05+rng()*0.22)*w, ang=rng()*Math.PI*2;
+    ctx.strokeStyle = rgbStr(rng()<0.55?WHITE:BLACK, 0.05+rng()*0.10);
+    ctx.lineWidth = Math.max(1, w*0.0012)*(0.6+rng());
+    ctx.beginPath(); ctx.moveTo(x,y);
+    ctx.lineTo(x+Math.cos(ang)*len, y+Math.sin(ang)*len); ctx.stroke();
+  }
+  // sparkle speckle
+  var dots = Math.round(300 + P.intensity*1400);
+  for(i=0;i<dots;i++){
+    x=rng()*w; y=rng()*h; r=Math.max(0.6, rng()*w*0.0022);
+    ctx.fillStyle = rgbStr(rng()<0.6?lite:shade(base,0.4), 0.25+rng()*0.6);
+    ctx.beginPath(); ctx.arc(x,y,r,0,6.2832); ctx.fill();
+  }
+  // diagonal sheen
+  var sheen = ctx.createLinearGradient(0,0,w,h);
+  sheen.addColorStop(0, "rgba(255,255,255,0)");
+  sheen.addColorStop(0.45, "rgba(255,255,255," + (0.05+P.intensity*0.07) + ")");
+  sheen.addColorStop(0.6, "rgba(255,255,255,0)");
+  sheen.addColorStop(1, "rgba(0,0,0,0.10)");
+  ctx.fillStyle = sheen; ctx.fillRect(0,0,w,h);
+}
+
+function paintWatercolour(ctx, w, h, P, rng){
+  var paper = mix(P.c2, WHITE, 0.86);
+  ctx.fillStyle = rgbStr(paper); ctx.fillRect(0,0,w,h);
+  var cols = [P.c1, P.c2, mix(P.c1,P.c2,0.5)];
+  var blobs = Math.round(16 + P.intensity*30);
+  var i, x, y, r;
+  for(i=0;i<blobs;i++){
+    x=rng()*w; y=rng()*h;
+    r=(0.14+rng()*0.34)*w*P.scale;
+    var c = pick(rng, cols);
+    var g = ctx.createRadialGradient(x,y,r*0.08,x,y,r);
+    g.addColorStop(0, rgbStr(c, 0.28+P.intensity*0.30));
+    g.addColorStop(0.7, rgbStr(c, 0.12+P.intensity*0.12));
+    g.addColorStop(1, rgbStr(c, 0));
+    ctx.fillStyle=g;
+    ctx.beginPath(); ctx.arc(x,y,r,0,6.2832); ctx.fill();
+    // darker pooled centre
+    if(rng()<0.7){
+      var r2=r*0.38;
+      var g2=ctx.createRadialGradient(x,y,0,x,y,r2);
+      g2.addColorStop(0, rgbStr(shade(c,0.12), 0.16+P.intensity*0.2));
+      g2.addColorStop(1, rgbStr(c,0));
+      ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(x,y,r2,0,6.2832); ctx.fill();
+    }
+    // uneven wet edge ring
+    ctx.strokeStyle = rgbStr(c, 0.10+rng()*0.14);
+    ctx.lineWidth = Math.max(1, r*0.03);
+    ctx.beginPath(); ctx.arc(x,y,r*(0.82+rng()*0.1),0,6.2832); ctx.stroke();
+  }
+  // splatter
+  var sp = Math.round(60+P.intensity*260);
+  for(i=0;i<sp;i++){
+    x=rng()*w; y=rng()*h;
+    ctx.fillStyle = rgbStr(pick(rng,cols), 0.15+rng()*0.4);
+    ctx.beginPath(); ctx.arc(x,y,Math.max(0.6,rng()*w*0.004),0,6.2832); ctx.fill();
+  }
+  // paper grain
+  for(i=0;i<500;i++){
+    x=rng()*w; y=rng()*h;
+    ctx.fillStyle = rgbStr(rng()<0.5?WHITE:shade(paper,0.25), 0.05+rng()*0.06);
+    ctx.fillRect(x,y,Math.max(1,w*0.002),Math.max(1,w*0.002));
+  }
+}
+
+function paintWood(ctx, w, h, P, rng){
+  ctx.fillStyle = rgbStr(P.c1); ctx.fillRect(0,0,w,h);
+  // long tonal bands
+  var bands = Math.round(10/P.scale)+4, i;
+  for(i=0;i<bands;i++){
+    var y0 = (i/bands)*h + (rng()-0.5)*h*0.02;
+    var bh = h/bands*(0.5+rng()*0.9);
+    var c = rng()<0.5 ? tint(P.c1, rng()*0.16) : shade(P.c1, rng()*0.18);
+    ctx.fillStyle = rgbStr(c, 0.35);
+    ctx.fillRect(0, y0, w, bh);
+  }
+  // grain lines (wavy, horizontal)
+  var spacing = Math.max(3, 9*P.scale*(h/800));
+  var lines = Math.floor(h/spacing);
+  ctx.lineCap="round";
+  for(i=0;i<lines;i++){
+    var gy = i*spacing + rng()*spacing*0.6;
+    var dark = rng()<0.72;
+    ctx.strokeStyle = rgbStr(dark?P.c2:tint(P.c1,0.3), 0.10+rng()*0.28*(0.4+P.intensity));
+    ctx.lineWidth = Math.max(0.7, (0.6+rng()*1.6)*(h/800));
+    var amp = (1+rng()*3.2)*P.scale, per = 140+rng()*320, ph = rng()*6.2832;
+    ctx.beginPath();
+    for(var x=0;x<=w;x+=Math.max(8,w/60)){
+      var yy = gy + Math.sin(x/per*6.2832+ph)*amp + Math.sin(x/(per*0.37)*6.2832+ph*2)*amp*0.3;
+      if(x===0) ctx.moveTo(x,yy); else ctx.lineTo(x,yy);
+    }
+    ctx.stroke();
+  }
+  // knots
+  var knots = 2+Math.floor(rng()*3+P.intensity*2);
+  for(i=0;i<knots;i++){
+    var kx=rng()*w, ky=rng()*h, kr=(0.02+rng()*0.035)*w*P.scale;
+    for(var ring=6;ring>0;ring--){
+      ctx.strokeStyle = rgbStr(P.c2, 0.16+rng()*0.2);
+      ctx.lineWidth = Math.max(0.8, w*0.0016);
+      ctx.beginPath();
+      ctx.ellipse(kx,ky,kr*ring/3.2, kr*ring/5.2, (rng()-0.5)*0.3, 0, 6.2832);
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgbStr(shade(P.c2,0.25), 0.75);
+    ctx.beginPath(); ctx.ellipse(kx,ky,kr*0.22,kr*0.15,0,0,6.2832); ctx.fill();
+  }
+}
+
+function paintMarble(ctx, w, h, P, rng){
+  ctx.fillStyle = rgbStr(P.c1); ctx.fillRect(0,0,w,h);
+  var i, x, y, r;
+  // cloudy patches
+  for(i=0;i<22;i++){
+    x=rng()*w; y=rng()*h; r=(0.15+rng()*0.35)*w*P.scale;
+    var c = rng()<0.5 ? shade(P.c1,0.10) : tint(P.c2,0.55);
+    var g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0, rgbStr(c, 0.10+rng()*0.10)); g.addColorStop(1, rgbStr(c,0));
+    ctx.fillStyle=g; ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  // veins — random walks
+  var veins = Math.round(9 + P.intensity*17);
+  ctx.lineCap="round"; ctx.lineJoin="round";
+  for(i=0;i<veins;i++){
+    var main = i < veins*0.45;
+    x = rng()<0.5 ? 0 : rng()*w; y = rng()*h;
+    var ang = rng()*Math.PI*2;
+    var steps = 26+Math.floor(rng()*30);
+    var stepLen = (w/steps)*(0.7+rng()*0.7)*P.scale;
+    ctx.strokeStyle = rgbStr(P.c2, main? 0.34+rng()*0.3 : 0.14+rng()*0.2);
+    ctx.lineWidth = Math.max(0.7, (main? 1.6+rng()*2.2 : 0.7+rng()*1.1)*(w/800));
+    ctx.beginPath(); ctx.moveTo(x,y);
+    var px=x, py=y;
+    for(var s=0;s<steps;s++){
+      ang += (rng()-0.5)*0.85;
+      px += Math.cos(ang)*stepLen; py += Math.sin(ang)*stepLen*0.8;
+      ctx.lineTo(px,py);
+      // branch
+      if(main && rng()<0.10){
+        var bx=px, by=py, bang=ang+(rng()<0.5?0.8:-0.8);
+        ctx.moveTo(bx,by);
+        for(var b=0;b<7;b++){ bang+=(rng()-0.5)*0.6; bx+=Math.cos(bang)*stepLen*0.7; by+=Math.sin(bang)*stepLen*0.6; ctx.lineTo(bx,by); }
+        ctx.moveTo(px,py);
+      }
+    }
+    ctx.stroke();
+  }
+  // faint gold-fleck veins occasionally in secondary colour lightened
+  for(i=0;i<Math.round(P.intensity*5);i++){
+    x=rng()*w; y=rng()*h;
+    ctx.strokeStyle = rgbStr(tint(P.c2,0.45), 0.18);
+    ctx.lineWidth = Math.max(0.7, w*0.001);
+    ctx.beginPath(); ctx.moveTo(x,y);
+    ctx.lineTo(x+(rng()-0.5)*w*0.3, y+(rng()-0.5)*h*0.3); ctx.stroke();
+  }
+}
+
+function paintLinen(ctx, w, h, P, rng){
+  ctx.fillStyle = rgbStr(P.c1); ctx.fillRect(0,0,w,h);
+  var thread = Math.max(2.5, 6.5*P.scale*(w/800));
+  var x, y, i;
+  // woven bands
+  for(x=0; x<w; x+=thread){
+    ctx.fillStyle = rgbStr(((x/thread)|0)%2 ? WHITE : BLACK, 0.045+P.intensity*0.03);
+    ctx.fillRect(x, 0, thread, h);
+  }
+  for(y=0; y<h; y+=thread){
+    ctx.fillStyle = rgbStr(((y/thread)|0)%2 ? BLACK : WHITE, 0.045+P.intensity*0.03);
+    ctx.fillRect(0, y, w, thread);
+  }
+  // thread lines with slight colour variation
+  for(x=0; x<w; x+=thread){
+    ctx.strokeStyle = rgbStr(rng()<0.5?P.c2:shade(P.c1,0.2), 0.10+rng()*0.13);
+    ctx.lineWidth = Math.max(0.6, thread*0.14);
+    ctx.beginPath(); ctx.moveTo(x+thread/2, 0); ctx.lineTo(x+thread/2, h); ctx.stroke();
+  }
+  for(y=0; y<h; y+=thread){
+    ctx.strokeStyle = rgbStr(rng()<0.5?P.c2:tint(P.c1,0.25), 0.08+rng()*0.12);
+    ctx.lineWidth = Math.max(0.6, thread*0.14);
+    ctx.beginPath(); ctx.moveTo(0, y+thread/2); ctx.lineTo(w, y+thread/2); ctx.stroke();
+  }
+  // slubs — thicker irregular threads
+  var slubs = Math.round(20+P.intensity*60);
+  for(i=0;i<slubs;i++){
+    var horiz = rng()<0.5, sx=rng()*w, sy=rng()*h, len=(0.03+rng()*0.12)*w;
+    ctx.strokeStyle = rgbStr(rng()<0.5?tint(P.c1,0.3):P.c2, 0.20+rng()*0.2);
+    ctx.lineWidth = Math.max(1, thread*(0.5+rng()*0.7));
+    ctx.beginPath(); ctx.moveTo(sx,sy);
+    if(horiz) ctx.lineTo(sx+len, sy+(rng()-0.5)*3); else ctx.lineTo(sx+(rng()-0.5)*3, sy+len);
+    ctx.stroke();
+  }
+  // fibre speckle
+  for(i=0;i<420;i++){
+    ctx.fillStyle = rgbStr(rng()<0.5?WHITE:BLACK, 0.04+rng()*0.05);
+    ctx.fillRect(rng()*w, rng()*h, Math.max(1,w*0.002), Math.max(1,w*0.0012));
+  }
+}
+
+function paintGradientMesh(ctx, w, h, P, rng){
+  ctx.fillStyle = rgbStr(P.c1); ctx.fillRect(0,0,w,h);
+  var palette = [P.c1, P.c2, mix(P.c1,P.c2,0.5), tint(P.c1,0.35), tint(P.c2,0.3), shade(P.c2,0.15), mix(P.c2,WHITE,0.45)];
+  var blobs = Math.round(14 + P.intensity*16);
+  var i, x, y, r;
+  for(i=0;i<blobs;i++){
+    x=rng()*w; y=rng()*h;
+    r=(0.22+rng()*0.33)*w*P.scale;
+    var c = palette[i % palette.length];
+    if(rng()<0.3) c = mix(c, pick(rng,palette), 0.4);
+    var g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0, rgbStr(c, 0.85));
+    g.addColorStop(0.65, rgbStr(c, 0.45));
+    g.addColorStop(1, rgbStr(c, 0));
+    ctx.fillStyle=g; ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  // gentle light sweep
+  var lg = ctx.createLinearGradient(0,0,w,h);
+  lg.addColorStop(0,"rgba(255,255,255,0.10)");
+  lg.addColorStop(0.5,"rgba(255,255,255,0)");
+  lg.addColorStop(1,"rgba(0,0,0,0.10)");
+  ctx.fillStyle=lg; ctx.fillRect(0,0,w,h);
+  // fine grain so gradients stay smooth at print size
+  for(i=0;i<600;i++){
+    ctx.fillStyle = rgbStr(rng()<0.5?WHITE:BLACK, 0.025+rng()*0.03);
+    ctx.fillRect(rng()*w, rng()*h, Math.max(1,w*0.0016), Math.max(1,w*0.0016));
+  }
+}
+
+function paintBokeh(ctx, w, h, P, rng){
+  var bgTop = shade(P.c2, 0.72), bgBot = shade(P.c2, 0.92);
+  var bg = ctx.createLinearGradient(0,0,w*0.3,h);
+  bg.addColorStop(0, rgbStr(bgTop)); bg.addColorStop(1, rgbStr(bgBot));
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  var unit = Math.min(w,h);
+  var i, x, y, r;
+  // ambient glow
+  for(i=0;i<7;i++){
+    x=rng()*w; y=rng()*h; r=(0.2+rng()*0.3)*unit*P.scale;
+    var g0=ctx.createRadialGradient(x,y,0,x,y,r);
+    var c0 = rng()<0.6?P.c1:P.c2;
+    g0.addColorStop(0, rgbStr(tint(c0,0.2), 0.10+P.intensity*0.08));
+    g0.addColorStop(1, rgbStr(c0,0));
+    ctx.fillStyle=g0; ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  ctx.globalCompositeOperation = "lighter";
+  var orbs = Math.round(26 + P.intensity*70);
+  for(i=0;i<orbs;i++){
+    x=rng()*w; y=rng()*h;
+    r=(0.012+Math.pow(rng(),1.6)*0.085)*unit*P.scale;
+    var warm = rng()<0.62;
+    var c = warm? mix(P.c1, WHITE, rng()*0.35) : mix(P.c2, WHITE, rng()*0.3);
+    var a = 0.10+rng()*0.38;
+    var g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0, rgbStr(c, a));
+    g.addColorStop(0.55, rgbStr(c, a*0.45));
+    g.addColorStop(0.85, rgbStr(c, a*0.16));
+    g.addColorStop(1, rgbStr(c, 0));
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,6.2832); ctx.fill();
+    // rim on larger orbs
+    if(r > unit*0.035){
+      ctx.strokeStyle = rgbStr(tint(c,0.3), a*0.7);
+      ctx.lineWidth = Math.max(1, r*0.05);
+      ctx.beginPath(); ctx.arc(x,y,r*0.92,0,6.2832); ctx.stroke();
+    }
+  }
+  ctx.globalCompositeOperation = "source-over";
+  // sharp sparkle dots
+  var sp = Math.round(30+P.intensity*90);
+  for(i=0;i<sp;i++){
+    x=rng()*w; y=rng()*h; r=Math.max(0.8, rng()*unit*0.004);
+    ctx.fillStyle = rgbStr(tint(P.c1,0.55), 0.35+rng()*0.55);
+    ctx.beginPath(); ctx.arc(x,y,r,0,6.2832); ctx.fill();
+  }
+}
+
+function paintCraftPaper(ctx, w, h, P, rng){
+  ctx.fillStyle = rgbStr(P.c1); ctx.fillRect(0,0,w,h);
+  var i, x, y, r;
+  // mottled patches
+  for(i=0;i<30;i++){
+    x=rng()*w; y=rng()*h; r=(0.10+rng()*0.3)*w*P.scale;
+    var c = rng()<0.5? tint(P.c1,0.14) : shade(P.c1,0.13);
+    var g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0, rgbStr(c, 0.16+rng()*0.14)); g.addColorStop(1, rgbStr(c,0));
+    ctx.fillStyle=g; ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  // recycled flecks in the secondary colour
+  var flecks = Math.round(120+P.intensity*420);
+  for(i=0;i<flecks;i++){
+    x=rng()*w; y=rng()*h;
+    ctx.fillStyle = rgbStr(rng()<0.6?P.c2:tint(P.c1,0.3), 0.15+rng()*0.3);
+    ctx.fillRect(x, y, Math.max(1,(1+rng()*3.4)*(w/800)), Math.max(1,(0.7+rng()*1.6)*(w/800)));
+  }
+  // fibres
+  ctx.lineCap="round";
+  var fibres = Math.round(280+P.intensity*750);
+  for(i=0;i<fibres;i++){
+    x=rng()*w; y=rng()*h;
+    var ang=rng()*6.2832, len=(0.004+rng()*0.016)*w;
+    ctx.strokeStyle = rgbStr(rng()<0.5?tint(P.c1,0.4):shade(P.c1,0.3), 0.12+rng()*0.2);
+    ctx.lineWidth = Math.max(0.6, w*0.0011);
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(ang)*len, y+Math.sin(ang)*len); ctx.stroke();
+  }
+  // soft creases
+  for(i=0;i<4;i++){
+    var cx=rng()*w;
+    var cg=ctx.createLinearGradient(cx-w*0.03,0,cx+w*0.03,0);
+    cg.addColorStop(0,"rgba(0,0,0,0)"); cg.addColorStop(0.5,"rgba(0,0,0,"+(0.03+P.intensity*0.03)+")"); cg.addColorStop(1,"rgba(255,255,255,0.03)");
+    ctx.fillStyle=cg; ctx.fillRect(cx-w*0.03,0,w*0.06,h);
+  }
+  // vignette
+  var vg=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.35,w/2,h/2,Math.max(w,h)*0.75);
+  vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(60,40,15,0.16)");
+  ctx.fillStyle=vg; ctx.fillRect(0,0,w,h);
+}
+
+/* ================= Texture registry ================= */
+var TEXTURES = [
+  { id:"gold",    name:"Gold Foil",       file:"gold-foil",       labelA:"Base gold",   labelB:"Highlight",  c1:"#b8860b", c2:"#f6d67c", scale:1.0, intensity:65, paint:paintGoldFoil },
+  { id:"water",   name:"Watercolour Wash",file:"watercolour-wash",labelA:"Pigment",     labelB:"Second wash",c1:"#6a9bc5", c2:"#c97b84", scale:1.0, intensity:55, paint:paintWatercolour },
+  { id:"wood",    name:"Wood Grain",      file:"wood-grain",      labelA:"Wood tone",   labelB:"Grain",      c1:"#8b5a2b", c2:"#4e2f12", scale:1.0, intensity:60, paint:paintWood },
+  { id:"marble",  name:"Marble",          file:"marble",          labelA:"Stone",       labelB:"Vein",       c1:"#f2f0eb", c2:"#5f6b7a", scale:1.0, intensity:55, paint:paintMarble },
+  { id:"linen",   name:"Linen Fabric",    file:"linen-fabric",    labelA:"Cloth",       labelB:"Thread shade",c1:"#c9bb9d", c2:"#8f8168", scale:1.0, intensity:55, paint:paintLinen },
+  { id:"mesh",    name:"Gradient Mesh",   file:"gradient-mesh",   labelA:"Colour one",  labelB:"Colour two", c1:"#2a7f8f", c2:"#e08a4c", scale:1.0, intensity:60, paint:paintGradientMesh },
+  { id:"bokeh",   name:"Bokeh Lights",    file:"bokeh-lights",    labelA:"Light glow",  labelB:"Backdrop",   c1:"#ffd98a", c2:"#3a6ea5", scale:1.0, intensity:65, paint:paintBokeh },
+  { id:"paper",   name:"Craft Paper",     file:"craft-paper",     labelA:"Paper tone",  labelB:"Fleck",      c1:"#c8a97e", c2:"#8a6a42", scale:1.0, intensity:55, paint:paintCraftPaper }
+];
+function texById(id){ for(var i=0;i<TEXTURES.length;i++) if(TEXTURES[i].id===id) return TEXTURES[i]; return TEXTURES[0]; }
+
+/* Core render: fresh canvas painting from seed + settings. */
+function renderTexture(canvas, tex, seed, c1hex, c2hex, scale, intensity01){
+  var ctx = canvas.getContext("2d");
+  var P = { c1:hexToRgb(c1hex), c2:hexToRgb(c2hex), scale:scale, intensity:intensity01 };
+  var rng = mulberry32((seed|0) >>> 0);
+  ctx.save();
+  tex.paint(ctx, canvas.width, canvas.height, P, rng);
+  ctx.restore();
+}
+
+/* ================= UI state ================= */
+var SIZES = [
+  { label:"3000 × 3000", w:3000, h:3000 },
+  { label:"4000 × 4000", w:4000, h:4000 },
+  { label:"5000 × 5000", w:5000, h:5000 },
+  { label:"6000 × 4000", w:6000, h:4000 }
+];
+var state = {
+  texId: "gold",
+  seed: 42,
+  sizeIdx: 2,
+  settings: {} // per-texture {c1,c2,scale,intensity}
+};
+TEXTURES.forEach(function(t){
+  state.settings[t.id] = { c1:t.c1, c2:t.c2, scale:t.scale, intensity:t.intensity };
+});
+
+var els = {
+  grid: document.getElementById("tex-grid"),
+  seed: document.getElementById("seed-input"),
+  controls: document.getElementById("controls"),
+  adjustName: document.getElementById("adjust-name"),
+  stageName: document.getElementById("stage-name"),
+  stageMeta: document.getElementById("stage-meta"),
+  sizeGrid: document.getElementById("size-grid"),
+  status: document.getElementById("status"),
+  preview: document.getElementById("preview")
+};
+
+/* ---- texture picker ---- */
+TEXTURES.forEach(function(t){
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "tex-btn"; b.dataset.id = t.id;
+  b.setAttribute("aria-pressed", t.id===state.texId ? "true" : "false");
+  var dots = document.createElement("span"); dots.className="dots";
+  [t.c1, t.c2].forEach(function(hex){
+    var d=document.createElement("span"); d.className="dot"; d.style.background=hex; dots.appendChild(d);
+  });
+  var nm = document.createElement("span"); nm.className="tname"; nm.textContent=t.name;
+  b.appendChild(dots); b.appendChild(nm);
+  b.addEventListener("click", function(){
+    state.texId = t.id;
+    buildControls(); refreshPicker(); renderPreview();
+  });
+  els.grid.appendChild(b);
+});
+function refreshPicker(){
+  var btns = els.grid.querySelectorAll(".tex-btn");
+  for(var i=0;i<btns.length;i++){
+    var on = btns[i].dataset.id===state.texId;
+    btns[i].classList.toggle("active", on);
+    btns[i].setAttribute("aria-pressed", on?"true":"false");
+  }
+}
+
+/* ---- size picker ---- */
+SIZES.forEach(function(s, idx){
+  var b=document.createElement("button");
+  b.type="button"; b.className="size-btn"; b.textContent=s.label; b.dataset.idx=idx;
+  b.setAttribute("aria-pressed", idx===state.sizeIdx?"true":"false");
+  b.addEventListener("click", function(){
+    state.sizeIdx = idx; refreshSizes(); renderPreview();
+  });
+  els.sizeGrid.appendChild(b);
+});
+function refreshSizes(){
+  var btns = els.sizeGrid.querySelectorAll(".size-btn");
+  for(var i=0;i<btns.length;i++){
+    var on = +btns[i].dataset.idx===state.sizeIdx;
+    btns[i].classList.toggle("active", on);
+    btns[i].setAttribute("aria-pressed", on?"true":"false");
+  }
+}
+
+/* ---- per-texture controls ---- */
+function buildControls(){
+  var tex = texById(state.texId);
+  var s = state.settings[tex.id];
+  els.adjustName.textContent = tex.name;
+  els.controls.innerHTML = "";
+
+  els.controls.appendChild(colorControl(tex.labelA, "c1", s));
+  els.controls.appendChild(colorControl(tex.labelB, "c2", s));
+  els.controls.appendChild(sliderControl("Scale", "scale", s.scale, 0.4, 2.4, 0.05, function(v){ return v.toFixed(2)+"×"; }));
+  els.controls.appendChild(sliderControl("Intensity", "intensity", s.intensity, 0, 100, 1, function(v){ return Math.round(v)+"%"; }));
+}
+function colorControl(label, key, s){
+  var wrap=document.createElement("div"); wrap.className="ctl";
+  var head=document.createElement("div"); head.className="ctl-head";
+  var lab=document.createElement("label"); lab.textContent=label;
+  head.appendChild(lab); wrap.appendChild(head);
+  var row=document.createElement("div"); row.className="color-row";
+  var input=document.createElement("input");
+  input.type="color"; input.value=s[key]; input.setAttribute("aria-label", label);
+  var hex=document.createElement("span"); hex.className="hex"; hex.textContent=s[key];
+  input.addEventListener("input", function(){
+    s[key]=input.value; hex.textContent=input.value; renderPreview();
+  });
+  row.appendChild(input); row.appendChild(hex); wrap.appendChild(row);
+  return wrap;
+}
+function sliderControl(label, key, value, min, max, step, fmt){
+  var wrap=document.createElement("div"); wrap.className="ctl";
+  var head=document.createElement("div"); head.className="ctl-head";
+  var lab=document.createElement("label"); lab.textContent=label;
+  var val=document.createElement("span"); val.className="val"; val.textContent=fmt(value);
+  head.appendChild(lab); head.appendChild(val); wrap.appendChild(head);
+  var input=document.createElement("input");
+  input.type="range"; input.min=min; input.max=max; input.step=step; input.value=value;
+  input.setAttribute("aria-label", label);
+  input.addEventListener("input", function(){
+    var s = state.settings[state.texId];
+    s[key]=parseFloat(input.value); val.textContent=fmt(s[key]); renderPreview();
+  });
+  wrap.appendChild(input);
+  return wrap;
+}
+
+/* ---- seed ---- */
+function currentSeed(){
+  var v = parseInt(els.seed.value, 10);
+  if(isNaN(v)) v = 0;
+  state.seed = v;
+  return v;
+}
+els.seed.addEventListener("input", function(){ currentSeed(); renderPreview(); });
+els.seed.addEventListener("change", function(){
+  els.seed.value = currentSeed(); renderPreview();
+});
+function randomize(){
+  var v = Math.floor(Math.random()*1000000000);
+  state.seed = v; els.seed.value = v; renderPreview();
+}
+document.getElementById("randomize-btn").addEventListener("click", randomize);
+document.getElementById("again-btn").addEventListener("click", randomize);
+
+/* ---- preview ---- */
+function previewDims(){
+  var s = SIZES[state.sizeIdx];
+  var longSide = 880;
+  if(s.w >= s.h) return { w: longSide, h: Math.round(longSide*s.h/s.w) };
+  return { w: Math.round(longSide*s.w/s.h), h: longSide };
+}
+function renderPreview(){
+  var tex = texById(state.texId);
+  var s = state.settings[tex.id];
+  var d = previewDims();
+  if(els.preview.width !== d.w) els.preview.width = d.w;
+  if(els.preview.height !== d.h) els.preview.height = d.h;
+  renderTexture(els.preview, tex, currentSeed(), s.c1, s.c2, s.scale, s.intensity/100);
+  var sz = SIZES[state.sizeIdx];
+  els.stageName.textContent = tex.name;
+  els.stageMeta.textContent = "Seed " + state.seed + " · Export " + sz.w + " × " + sz.h + " px";
+}
+
+/* ---- export ---- */
+function setStatus(msg, busy){
+  els.status.textContent = msg || "";
+  els.status.classList.toggle("busy", !!busy);
+}
+function downloadBlob(blob, filename){
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+}
+function exportAs(type){
+  var tex = texById(state.texId);
+  var s = state.settings[tex.id];
+  var sz = SIZES[state.sizeIdx];
+  var seed = currentSeed();
+  setStatus("Painting " + tex.name + " at " + sz.w + " × " + sz.h + "…", true);
+  // Let the status paint before the (synchronous) full-size render.
+  setTimeout(function(){
+    try{
+      var c = document.createElement("canvas");
+      c.width = sz.w; c.height = sz.h;
+      renderTexture(c, tex, seed, s.c1, s.c2, s.scale, s.intensity/100);
+      var isPng = type === "png";
+      c.toBlob(function(blob){
+        if(!blob){ setStatus("Export failed — the image could not be encoded.", false); return; }
+        var name = tex.file + "-seed-" + seed + "-" + sz.w + "x" + sz.h + (isPng ? ".png" : ".jpg");
+        downloadBlob(blob, name);
+        setStatus("Saved " + name + " (" + (blob.size/1048576).toFixed(1) + " MB).", false);
+      }, isPng ? "image/png" : "image/jpeg", 0.92);
+    }catch(err){
+      setStatus("Export failed: " + err.message, false);
+    }
+  }, 30);
+}
+document.getElementById("dl-png").addEventListener("click", function(){ exportAs("png"); });
+document.getElementById("dl-jpg").addEventListener("click", function(){ exportAs("jpg"); });
+
+/* ---- init ---- */
+refreshPicker(); refreshSizes(); buildControls(); renderPreview();
+
+/* ================= Self-test (?selftest=1) ================= */
+function runSelfTest(){
+  var out = document.getElementById("selftest-output");
+  out.classList.add("show");
+  var lines = [];
+  function log(s){ lines.push(s); out.textContent = lines.join("\n"); }
+  log("Texture Generator self-test");
+
+  function makeCanvas(w,h){ var c=document.createElement("canvas"); c.width=w; c.height=h; return c; }
+  function renderWithDefaults(tex, seed, w, h){
+    var c = makeCanvas(w,h);
+    renderTexture(c, tex, seed, tex.c1, tex.c2, tex.scale, tex.intensity/100);
+    return c;
+  }
+
+  try{
+    // (1) determinism
+    var gold = texById("gold");
+    var a = renderWithDefaults(gold, 42, 600, 600);
+    var b = renderWithDefaults(gold, 42, 600, 600);
+    var same = a.toDataURL("image/png") === b.toDataURL("image/png");
+    log((same ? "PASS" : "FAIL") + " determinism — Gold Foil seed 42 at 600x600 rendered twice, dataURLs identical: " + same);
+
+    // (2) all textures render without exceptions
+    var failures = 0;
+    TEXTURES.forEach(function(t){
+      try{
+        renderWithDefaults(t, 123, 800, 800);
+        log("PASS render " + t.name + " at 800x800");
+      }catch(e){
+        failures++;
+        log("FAIL render " + t.name + ": " + e.message);
+      }
+    });
+    log(failures===0 ? "PASS all 8 textures rendered without exceptions" : "FAIL " + failures + " texture(s) threw");
+
+    // (3) real full-size export blob
+    var bokeh = texById("bokeh");
+    var big = renderWithDefaults(bokeh, 7, 6000, 4000);
+    log("INFO export canvas=" + big.width + "x" + big.height + " (encoding PNG…)");
+    big.toBlob(function(blob){
+      if(blob){
+        log("INFO export canvas=6000x4000 pngBytes=" + blob.size);
+        log("PASS export blob produced");
+      }else{
+        log("FAIL export blob was null");
+      }
+      document.title = "SELFTEST DONE";
+    }, "image/png");
+  }catch(e){
+    log("FAIL self-test exception: " + e.message);
+    document.title = "SELFTEST DONE";
+  }
+}
+if(/[?&]selftest=1(&|$)/.test(location.search)){
+  if(document.readyState === "complete") runSelfTest();
+  else window.addEventListener("load", runSelfTest);
+}
+</script>
+</body>
+</html>
